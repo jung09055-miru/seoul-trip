@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#1a2744">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Jung & Chi 首爾自由行 🇰🇷</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Noto+Serif+KR:wght@400;600;900&display=swap" rel="stylesheet">
+
+<!--
+══════════════════════════════════════════════════════════════
+  NAVER MAP API KEY 申請方法（免費）
+══════════════════════════════════════════════════════════════
+  1. 前往 https://console.ncloud.com/
+  2. 用 Naver 帳號（或建立新帳號）登入
+  3. 左側選 AI·NAVER API → Maps → Web Dynamic Map
+  4. 建立 Application → 填入 App Name
+  5. 在「Service URL」填入您的網址 (本機測試填 http://localhost)
+  6. 取得「Client ID」(格式: xxxxxxxxxxxxxxxx)
+  7. 將下方 YOUR_NAVER_CLIENT_ID 替換為您的 Client ID
+  8. 同時加入 script src: https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=YOUR_ID
+  參考文件: https://navermaps.github.io/maps.js.ncp/docs/
+══════════════════════════════════════════════════════════════
+-->
+<!-- Leaflet.js 備用地圖 (無需 API Key) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+<style>
+:root {
+  --navy: #3d2b5e;
+  --blue: #d64f8c;
+  --sky: #f9a8d4;
+  --pink: #fb7eb4;
+  --soft-pink: #fdf0f7;
+  --cream: #fff9f0;
+  --white: #ffffff;
+  --gray: #9d7daa;
+  --light: #fdf4fb;
+  --card: rgba(255,255,255,0.97);
+  --shadow: 0 4px 24px rgba(214,79,140,0.10);
+  --radius: 20px;
+  --accent: #ff4f8b;
+  --gold: #ffb347;
+  /* Korean cute palette extras */
+  --pastel-mint: #d4f5ea;
+  --pastel-lilac: #ede0f8;
+  --pastel-peach: #ffe4d6;
+  --pastel-sky: #d9eeff;
+  --pastel-yellow: #fff6c8;
+  --warm-purple: #7c4daa;
+  --soft-coral: #ff8fa3;
+}
+[data-dark="true"] {
+  --navy: #0a0f1e;
+  --card: rgba(22,32,60,0.97);
+  --light: #111827;
+  --white: #e5e7eb;
+  --gray: #9ca3af;
+  --soft-pink: #1f1335;
+  --cream: #1a1a0a;
+  background: #0a0f1e !important;
+  color: #e5e7eb;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  background: #fff5fb;
+  background-image:
+    radial-gradient(ellipse at 0% 0%, #fce4f3 0%, transparent 50%),
+    radial-gradient(ellipse at 100% 0%, #e8d9ff 0%, transparent 45%),
+    radial-gradient(ellipse at 50% 100%, #ffd9e8 0%, transparent 50%);
+  min-height: 100vh;
+  padding-bottom: 80px;
+  overflow-x: hidden;
+}
+[data-dark="true"] body { background: #1a0a1e; }
+
+/* ── ITINERARY DAY CHIPS ── */
+.day-chip {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  border: 2px solid #f0c0e0;
+  background: white;
+  color: #b07aaa;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.day-chip.active-chip {
+  background: linear-gradient(135deg,#d64f8c,#9b3dcc);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 2px 10px rgba(214,79,140,0.35);
+  transform: scale(1.05);
+}
+.itin-day { display: none; }
+.itin-day.active-itin { display: block; }
+
+/* ── NAVER ROUTE BAR ── */
+.naver-route-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: linear-gradient(135deg,#fdf0f9,#f0e8ff);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border: 1px solid #f0c0e0;
+}
+.route-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #8b3aaa;
+  white-space: nowrap;
+}
+.naver-btn {
+  background: #03c75a;
+  color: white;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.naver-btn:active { transform: scale(0.92); }
+
+
+/* ══ KOREAN CUTE DECO ══ */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image:
+    radial-gradient(circle at 15% 25%, rgba(249,168,212,0.12) 0%, transparent 35%),
+    radial-gradient(circle at 85% 15%, rgba(196,181,253,0.12) 0%, transparent 30%),
+    radial-gradient(circle at 70% 80%, rgba(253,164,175,0.10) 0%, transparent 35%),
+    radial-gradient(circle at 20% 75%, rgba(167,243,208,0.08) 0%, transparent 30%);
+  pointer-events: none;
+  z-index: 0;
+}
+.main { position: relative; z-index: 1; }
+
+/* Cute animated cherry blossom dots */
+@keyframes floatPetal {
+  0%,100% { transform: translateY(0) rotate(0deg); opacity: 0.7; }
+  50%      { transform: translateY(-8px) rotate(10deg); opacity: 1; }
+}
+.section-title::after {
+  content: ' 🌸';
+  font-size: 0.9rem;
+  animation: floatPetal 3s ease-in-out infinite;
+  display: inline-block;
+}
+
+/* Cute pill tags upgrade */
+.tag { letter-spacing: 0.2px; }
+
+/* Card hover shine */
+.day-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%; width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  transition: left 0.5s ease;
+  pointer-events: none;
+}
+.day-card:active::before { left: 150%; }
+
+/* Info grid cute tweak */
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* Header title cute font style */
+.header-title {
+  text-shadow: 0 1px 8px rgba(255,150,200,0.25);
+}
+
+/* Tab active dot indicator */
+.tab-btn.active::after {
+  content: '●';
+  display: block;
+  font-size: 0.35rem;
+  text-align: center;
+  color: #d64f8c;
+  margin-top: -6px;
+  margin-bottom: 4px;
+}
+
+/* imm-note cute */
+.imm-note {
+  background: #fff8fd;
+  border-left: 4px solid #f9a8d4;
+}
+
+
+/* ── TOP HEADER ── */
+#top-header {
+  background: linear-gradient(135deg, #5b2d8a 0%, #c2417d 60%, #e8508a 100%);
+  padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 999;
+  box-shadow: 0 4px 20px rgba(180,50,120,0.35);
+}
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header-flag { font-size: 1.5rem; }
+.header-title {
+  font-family: 'Noto Serif KR', serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: white;
+  line-height: 1.2;
+}
+.header-sub { font-size: 0.68rem; color: #ffd6ec; margin-top: 1px; }
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.icon-btn {
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.icon-btn:active { transform: scale(0.92); background: rgba(255,255,255,0.22); }
+
+/* ── MAKER BADGE ── */
+.maker-badge {
+  background: linear-gradient(90deg, #1e3a8a, #3b82f6, #ec4899);
+  color: white;
+  text-align: center;
+  padding: 6px 12px;
+  font-size: 0.72rem;
+  letter-spacing: 0.3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.maker-badge a { color: #fde68a; text-decoration: none; font-weight: 700; }
+
+/* ── SEARCH BAR ── */
+.search-wrap {
+  padding: 10px 16px;
+  background: rgba(255,248,253,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(214,79,140,0.12);
+}
+.search-inner {
+  max-width: 600px;
+  margin: 0 auto;
+  display: flex;
+  gap: 8px;
+}
+#search-input {
+  flex: 1;
+  border: 2px solid #f0c0e0;
+  border-radius: 14px;
+  padding: 9px 14px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.88rem;
+  outline: none;
+  background: white;
+  transition: border-color 0.2s;
+}
+#search-input:focus { border-color: #d64f8c; box-shadow: 0 0 0 3px rgba(214,79,140,0.12); }
+.search-btn {
+  background: linear-gradient(135deg,#d64f8c,#a83dc2);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  padding: 9px 16px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+/* ── TABS ── */
+.tabs-wrap {
+  background: linear-gradient(to bottom, #fff5fb, #fff9fd);
+  border-bottom: 2px solid #f9d0e8;
+  overflow-x: auto;
+  scrollbar-width: none;
+  position: sticky;
+  top: 72px;
+  z-index: 99;
+}
+.tabs-wrap::-webkit-scrollbar { display: none; }
+.tabs-inner {
+  display: flex;
+  padding: 0 12px;
+  max-width: 600px;
+  margin: 0 auto;
+  gap: 2px;
+}
+.tab-btn {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #b07aaa;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.tab-btn.active {
+  color: #d64f8c;
+  border-bottom-color: #d64f8c;
+  text-shadow: 0 0 12px rgba(214,79,140,0.2);
+}
+
+/* ── MAIN CONTENT ── */
+.main { max-width: 600px; margin: 0 auto; padding: 16px; }
+
+/* ── DAY CARDS ── */
+.day-card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 20px rgba(214,79,140,0.10), 0 1px 3px rgba(214,79,140,0.06);
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(214,79,140,0.12);
+  transition: all 0.2s;
+}
+.day-card:hover { box-shadow: 0 6px 28px rgba(214,79,140,0.16); transform: translateY(-1px); }
+.day-header {
+  display: flex;
+  align-items: center;
+  padding: 16px 18px;
+  cursor: pointer;
+  user-select: none;
+  gap: 12px;
+}
+.day-badge {
+  background: linear-gradient(135deg, #d64f8c, #9b3dcc);
+  color: white;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 0.75rem;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  min-width: 54px;
+  flex-shrink: 0;
+}
+.day-badge .day-num { font-size: 1.4rem; display: block; }
+.day-info { flex: 1 }
+.day-title { font-size: 0.98rem; font-weight: 800; color: #6b2d8a; }
+.day-date { font-size: 0.73rem; color: var(--gray); margin-top: 2px; }
+.day-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tag {
+  font-size: 0.65rem;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+.tag-blue { background: #e8d9ff; color: #7c3aed; }
+.tag-pink { background: var(--soft-pink); color: #be185d; }
+.tag-green { background: #d4f5ea; color: #0d6f52; }
+.tag-orange { background: #ffe4d6; color: #c2410c; }
+.chevron { color: #d64f8c; font-size: 1rem; transition: transform 0.3s; flex-shrink: 0; }
+.day-card.open .chevron { transform: rotate(180deg); }
+.day-body { display: none; padding: 0 18px 18px; }
+.day-card.open .day-body { display: block; }
+
+/* ── SCHEDULE TABLE ── */
+.schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+}
+.schedule-table th {
+  background: linear-gradient(90deg, #8b3aaa, #d64f8c);
+  color: white;
+  padding: 7px 10px;
+  text-align: left;
+  font-size: 0.73rem;
+}
+.schedule-table th:first-child { border-radius: 8px 0 0 0; }
+.schedule-table th:last-child { border-radius: 0 8px 0 0; }
+.schedule-table td { padding: 8px 10px; border-bottom: 1px solid #e5edff; vertical-align: top; }
+.schedule-table tr:last-child td { border-bottom: none; }
+.schedule-table tr:nth-child(even) td { background: #f5f8ff; }
+.time-cell { color: #d64f8c; font-weight: 800; white-space: nowrap; min-width: 70px; }
+.spot-name { font-weight: 700; color: #7c3399; }
+.spot-name a { color: #2563eb; text-decoration: none; }
+.spot-sub { font-size: 0.73rem; color: var(--gray); margin-top: 2px; }
+
+/* ── ACCORDION (transport steps) ── */
+.accordion-item { border-radius: 12px; overflow: hidden; margin-bottom: 8px; border: 1px solid #f3d0ee; }
+.accordion-head {
+  background: linear-gradient(to right, #fdf0f9, #f8e8ff);
+  padding: 10px 14px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #8b3aaa;
+  user-select: none;
+}
+.accordion-body { display: none; padding: 10px 14px; font-size: 0.8rem; color: #374151; line-height: 1.7; background: white; }
+.accordion-item.open .accordion-body { display: block; }
+.accordion-item.open .acc-chevron { transform: rotate(180deg); }
+.acc-chevron { transition: transform 0.25s; color: #d64f8c; }
+
+.transport-step {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+  align-items: flex-start;
+}
+.step-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: white;
+  font-size: 0.7rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.step-text { flex: 1; font-size: 0.78rem; }
+.line-1 { background: #2563eb; }
+.line-2 { background: #16a34a; }
+.line-3 { background: #ea580c; }
+.line-4 { background: #0891b2; }
+.line-5 { background: #7c3aed; }
+.line-arex { background: #b45309; }
+.line-ktx { background: #dc2626; }
+.line-taxi { background: #f59e0b; }
+
+/* ── MAP SECTION ── */
+.map-section { margin: 12px 0; border-radius: 14px; overflow: hidden; }
+.map-section h4 { font-size: 0.82rem; color: var(--blue); margin-bottom: 8px; font-weight: 700; }
+#leaflet-map { height: 250px; border-radius: 14px; z-index: 1; }
+.map-links { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.map-link {
+  flex: 1;
+  min-width: 120px;
+  text-align: center;
+  padding: 8px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+.map-link:active { transform: scale(0.95); }
+.naver-link { background: #03c75a; color: white; }
+.kakao-link { background: #fee500; color: #391b1b; }
+
+/* ── COST CARD ── */
+.cost-card {
+  background: linear-gradient(135deg, #fdf0f9, #f5e8ff);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 12px;
+  border: 1px solid #f0c8e8;
+}
+.cost-title { font-size: 0.82rem; font-weight: 800; color: #8b3aaa; margin-bottom: 8px; }
+.cost-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  padding: 3px 0;
+  border-bottom: 1px dashed #bfdbfe;
+}
+.cost-item:last-child { border-bottom: none; font-weight: 800; color: #d64f8c; }
+
+/* ── OVERVIEW SECTIONS ── */
+.section-title {
+  font-family: 'Noto Serif KR', serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #8b3aaa;
+  margin: 18px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.info-tile {
+  background: linear-gradient(145deg, #fff, #fdf5fc);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 3px 14px rgba(214,79,140,0.09);
+  border: 1.5px solid rgba(214,79,140,0.10);
+}
+.info-tile .tile-icon { font-size: 1.5rem; margin-bottom: 6px; }
+.info-tile .tile-label { font-size: 0.68rem; color: var(--gray); font-weight: 600; }
+.info-tile .tile-value { font-size: 0.88rem; font-weight: 800; color: #7c3399; margin-top: 2px; }
+
+/* ── CHECKLIST ── */
+.checklist-group { margin-bottom: 12px; }
+.cl-group-title { font-size: 0.8rem; font-weight: 800; color: var(--blue); margin-bottom: 6px; }
+.cl-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: white;
+  border-radius: 8px;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  border: 1px solid #e5edff;
+  transition: background 0.15s;
+}
+.cl-item.checked { background: #f0fdf4; text-decoration: line-through; color: var(--gray); }
+.cl-checkbox { width: 18px; height: 18px; border-radius: 5px; border: 2px solid #bfdbfe; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+.cl-item.checked .cl-checkbox { background: #16a34a; border-color: #16a34a; color: white; }
+
+/* ── NOTES SECTION ── */
+.notes-wrap { margin-top: 8px; }
+#my-notes {
+  width: 100%;
+  border: 2px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 12px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.82rem;
+  resize: vertical;
+  min-height: 100px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+#my-notes:focus { border-color: var(--blue); }
+.notes-actions { display: flex; gap: 8px; margin-top: 8px; }
+.btn {
+  border: none;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn:active { transform: scale(0.95); }
+.btn-primary { background: linear-gradient(135deg,#d64f8c,#a83dc2); color: white; }
+.btn-secondary { background: #f5e8ff; color: #7c3399; }
+.btn-danger { background: #fee2e2; color: #dc2626; }
+
+/* ── COST TABLE (overview) ── */
+.cost-table-wrap { overflow-x: auto; border-radius: 12px; box-shadow: var(--shadow); }
+.cost-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  background: white;
+}
+.cost-table th { background: linear-gradient(90deg, #1e3a8a, #2563eb); color: white; padding: 8px 12px; text-align: left; }
+.cost-table td { padding: 8px 12px; border-bottom: 1px solid #e5edff; }
+.cost-table tr:last-child td { font-weight: 800; background: #eff6ff; }
+.cost-table tr:nth-child(even) td { background: #f5f8ff; }
+
+/* ── HIGHLIGHT ── */
+.highlight { background: #fde68a; border-radius: 3px; padding: 0 2px; }
+
+/* ── FOOTER ── */
+#bottom-footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(135deg, #5b2d8a, #c2417d);
+  padding: 10px 16px;
+  z-index: 999;
+  box-shadow: 0 -2px 16px rgba(0,0,0,0.2);
+}
+.footer-inner {
+  max-width: 600px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.footer-maker {
+  font-size: 0.7rem;
+  color: #93c5fd;
+  line-height: 1.3;
+}
+.footer-maker strong { color: white; }
+.footer-btns { display: flex; gap: 6px; }
+.footer-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.footer-btn:active { transform: scale(0.92); }
+.share-btn { background: linear-gradient(135deg,#ff70a6,#ff4f8b); color: white; box-shadow: 0 2px 8px rgba(255,79,139,0.3); }
+.pdf-btn { background: linear-gradient(135deg,#ffcc70,#ffb347); color: #6b2d00; box-shadow: 0 2px 8px rgba(255,179,71,0.3); }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-20px);
+  background: #1e3a8a;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 99px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  z-index: 9999;
+  opacity: 0;
+  transition: all 0.3s;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── SECTION PANELS ── */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── KOREA TIPS ── */
+.tip-card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 14px rgba(214,79,140,0.09);
+  border-left: 4px solid #d64f8c;
+}
+.tip-card h4 { font-size: 0.85rem; font-weight: 800; color: #7c3399; margin-bottom: 6px; }
+.tip-card p { font-size: 0.78rem; color: #374151; line-height: 1.7; }
+
+/* ── SCROLL TOP ── */
+.scroll-top {
+  position: fixed;
+  bottom: 80px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(135deg,#d64f8c,#a83dc2);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow: 0 2px 12px rgba(214,79,140,0.4);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 99;
+}
+.scroll-top.visible { display: flex; }
+
+/* KST Badge */
+.kst-badge {
+  background: rgba(255,255,255,0.15);
+  color: #ffd6ec;
+  border-radius: 8px;
+  padding: 3px 10px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border: 1px solid rgba(255,255,255,0.2);
+  letter-spacing: 0.2px;
+}
+
+/* Responsive */
+@media (max-width: 360px) {
+  .header-title { font-size: 0.92rem; }
+  .day-title { font-size: 0.88rem; }
+}
+
+/* ── FOOD CARDS ── */
+.food-group { margin-bottom: 16px; }
+.food-group-title {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #7c3399;
+  background: linear-gradient(90deg, #fdf0f9, #f0e4ff);
+  padding: 8px 12px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  border-left: 4px solid #d64f8c;
+}
+.food-card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 12px rgba(26,39,68,0.08);
+  border: 1px solid rgba(37,99,235,0.08);
+}
+.food-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.food-name { font-size: 0.85rem; font-weight: 800; color: #7c3399; flex: 1; min-width: 150px; }
+.food-tag { font-size: 0.65rem; padding: 2px 8px; border-radius: 99px; font-weight: 700; flex-shrink: 0; }
+.food-desc { font-size: 0.76rem; color: #374151; line-height: 1.6; }
+.food-price { font-size: 0.73rem; color: #d64f8c; font-weight: 800; margin-top: 4px; }
+
+/* ── IMMIGRATION PANEL ── */
+.imm-section { margin-bottom: 20px; }
+.imm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 99px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+.badge-entry { background: #d4f5ea; color: #0d6f52; }
+.badge-exit  { background: #fef3c7; color: #92400e; }
+.badge-ses   { background: #e8d9ff; color: #6d28d9; }
+.step-list { counter-reset: step-counter; list-style: none; padding: 0; }
+.step-list li {
+  counter-increment: step-counter;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  background: white;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  border: 1px solid #e5edff;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.step-list li::before {
+  content: counter(step-counter);
+  background: linear-gradient(135deg, #d64f8c, #9b3dcc);
+  color: white;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 900;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.sub-list { padding-left: 8px; margin-top: 6px; }
+.sub-list li { background: #f5f8ff; border: none; font-size: 0.76rem; padding: 6px 10px; }
+.sub-list li::before {
+  background: #f9a8d4;
+  color: #7c3399;
+  width: 18px;
+  height: 18px;
+  font-size: 0.62rem;
+}
+.imm-note {
+  background: #fef9c3;
+  border-left: 4px solid #f59e0b;
+  border-radius: 0 10px 10px 0;
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  color: #78350f;
+  margin: 8px 0;
+  line-height: 1.7;
+}
+.imm-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: all 0.2s;
+  margin: 4px 4px 4px 0;
+}
+.imm-link-btn:active { transform: scale(0.95); }
+.btn-green  { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
+.btn-blue   { background: #dbeafe; color: #1e3a8a; border: 1.5px solid #93c5fd; }
+.btn-orange { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
+.imm-flow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 10px 0;
+}
+.flow-box {
+  background: linear-gradient(135deg,#eff6ff,#e0e7ff);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  white-space: nowrap;
+}
+.flow-arrow { color: #93c5fd; font-weight: 900; font-size: 1rem; }
+.flow-box.highlight-box { background: linear-gradient(135deg,#fce7f3,#ede9fe); border-color: #d8b4fe; color: #6d28d9; }
+</style>
+</head>
+<body>
+
+<!-- EXCHANGE RATE BAR -->
+<div id="rate-bar" style="background:linear-gradient(90deg,#7b2f9e,#c2417d,#e8508a);color:white;text-align:center;padding:5px 12px;font-size:0.72rem;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">
+  <span>💱 台幣兌韓圜（台灣銀行現金匯率）：</span>
+  <span id="rate-display" style="font-weight:900;color:#fde68a;font-size:0.82rem">載入中...</span>
+  <span id="rate-time" style="color:#93c5fd;font-size:0.67rem"></span>
+  <button onclick="fetchRate()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;border-radius:6px;padding:2px 8px;font-size:0.67rem;cursor:pointer">🔄 更新</button>
+</div>
+
+<!-- TOP HEADER -->
+<div id="top-header">
+  <div class="header-inner">
+    <div class="header-logo">
+      <span class="header-flag">🇰🇷</span>
+      <div>
+        <div class="header-title">Jung & Chi 首爾自由行</div>
+        <div class="header-sub">2026年 4/17–4/23 ✈ 嘉義→首爾</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="kst-badge" id="clock">⏱ --:--</span>
+      <button class="icon-btn" onclick="toggleDark()">🌙</button>
+    </div>
+  </div>
+</div>
+
+<!-- SEARCH -->
+<div class="search-wrap">
+  <div class="search-inner">
+    <input type="text" id="search-input" placeholder="🔍 搜尋景點、交通、費用..." oninput="doSearch(this.value)">
+    <button class="search-btn" onclick="clearSearch()">✕</button>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs-wrap">
+  <div class="tabs-inner">
+    <button class="tab-btn active" onclick="switchTab('home', this)">🏠 總覽</button>
+    <button class="tab-btn" onclick="switchTab('itinerary', this)">📅 行程</button>
+    <button class="tab-btn" onclick="switchTab('transport', this)">🚇 交通</button>
+    <button class="tab-btn" onclick="switchTab('tips', this)">💡 文化</button>
+    <button class="tab-btn" onclick="switchTab('notes', this)">📝 筆記</button>
+    <button class="tab-btn" onclick="switchTab('checklist', this)">☑ 清單</button>
+    <button class="tab-btn" onclick="switchTab('immigration', this)">🛂 通關</button>
+    <button class="tab-btn" onclick="switchTab('food', this)">🍽 美食</button>
+    <button class="tab-btn" onclick="switchTab('map', this)">🗺 地圖</button>
+    <button class="tab-btn" onclick="switchTab('cost', this)">💰 費用</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main" id="search-results-area" style="display:none">
+  <div class="section-title">🔍 搜尋結果</div>
+  <div id="search-results"></div>
+</div>
+
+<div class="main" id="main-content">
+
+<!-- ══ HOME TAB ══ -->
+<div class="panel active" id="panel-home">
+  <!-- 出發回程合併大卡 -->
+  <div style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 50%,#7c3aed 100%);border-radius:18px;padding:16px 20px;margin-top:4px;margin-bottom:10px;box-shadow:0 4px 20px rgba(37,99,235,0.25);position:relative;overflow:hidden">
+    <div style="position:absolute;top:-20px;right:-20px;font-size:5rem;opacity:0.08">✈️</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div style="text-align:center;flex:1;min-width:80px">
+        <div style="font-size:0.62rem;color:#93c5fd;font-weight:700;letter-spacing:1px">🛫 出發</div>
+        <div style="font-size:1.1rem;font-weight:900;color:white;margin-top:2px">4/17</div>
+        <div style="font-size:0.68rem;color:#bfdbfe">2026 · 五</div>
+        <div style="font-size:0.62rem;color:#93c5fd;margin-top:2px">OZ714</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+        <div style="color:#fde68a;font-size:0.62rem;font-weight:700">7天6夜</div>
+        <div style="color:#93c5fd;font-size:1.2rem">✈</div>
+        <div style="background:rgba(255,255,255,0.15);border-radius:99px;padding:2px 10px;font-size:0.62rem;color:white;font-weight:700">首爾自由行</div>
+      </div>
+      <div style="text-align:center;flex:1;min-width:80px">
+        <div style="font-size:0.62rem;color:#93c5fd;font-weight:700;letter-spacing:1px">🛬 回程</div>
+        <div style="font-size:1.1rem;font-weight:900;color:white;margin-top:2px">4/23</div>
+        <div style="font-size:0.68rem;color:#bfdbfe">2026 · 四</div>
+        <div style="font-size:0.62rem;color:#93c5fd;margin-top:2px">OZ713</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-grid" style="margin-bottom:8px">
+    <div class="info-tile">
+      <div class="tile-icon">🏨</div>
+      <div class="tile-label">住宿</div>
+      <div class="tile-value">東大門 民宿</div>
+    </div>
+    <div class="info-tile">
+      <div class="tile-icon">💰</div>
+      <div class="tile-label">總費用/人</div>
+      <div class="tile-value">NT$ 18,460</div>
+    </div>
+    <div class="info-tile">
+      <div class="tile-icon">🌡️</div>
+      <div class="tile-label">4月氣溫</div>
+      <div class="tile-value">15–20°C</div>
+    </div>
+    <div class="info-tile">
+      <div class="tile-icon">🛂</div>
+      <div class="tile-label">通關</div>
+      <div class="tile-value" style="font-size:0.72rem">電子入境卡+SeS</div>
+    </div>
+  </div>
+
+  <!-- ══ 通關速查卡（總覽） ══ -->
+  <div class="section-title">🛂 韓國通關指南（速查）</div>
+
+  <!-- 三步驟流程圖 -->
+  <div style="background:linear-gradient(135deg,#1e3a8a,#2563eb);border-radius:16px;padding:14px 16px;margin-bottom:10px">
+    <div style="font-size:0.72rem;color:#93c5fd;font-weight:700;margin-bottom:8px">⚡ 入出境三步驟</div>
+    <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+      <div style="background:rgba(255,255,255,0.15);border-radius:8px;padding:6px 10px;font-size:0.7rem;font-weight:700;color:white;text-align:center">📋<br>電子入境卡<br><span style="color:#fde68a;font-size:0.6rem">出發前3天填</span></div>
+      <div style="color:#93c5fd;font-size:1rem;font-weight:900">→</div>
+      <div style="background:rgba(99,179,237,0.25);border:1px solid rgba(147,197,253,0.4);border-radius:8px;padding:6px 10px;font-size:0.7rem;font-weight:700;color:white;text-align:center">🔵<br>SeS自動通關<br><span style="color:#bfdbfe;font-size:0.6rem">機場現場申辦</span></div>
+      <div style="color:#93c5fd;font-size:1rem;font-weight:900">→</div>
+      <div style="background:rgba(251,191,36,0.2);border:1px solid rgba(253,211,77,0.4);border-radius:8px;padding:6px 10px;font-size:0.7rem;font-weight:700;color:white;text-align:center">🟡<br>Smart Pass<br><span style="color:#fde68a;font-size:0.6rem">出境用·下App</span></div>
+    </div>
+  </div>
+
+  <!-- 入境卡 accordion -->
+  <div class="accordion-item">
+    <div class="accordion-head" onclick="toggleAcc(this)">
+      ✈️ 電子入境卡 e-Arrival Card（出發前3天填！）<span class="acc-chevron">▼</span>
+    </div>
+    <div class="accordion-body">
+      <div style="background:#fef9c3;border-left:3px solid #f59e0b;padding:8px 12px;border-radius:0 8px 8px 0;font-size:0.78rem;color:#78350f;margin-bottom:10px">
+        ⏰ <strong>入境前3天才能填</strong>，準備：護照 + 航班(OZ714) + 民宿地址
+      </div>
+      <a href="https://www.e-arrivalcard.go.kr/portal/main/index.do?locale=CH" target="_blank"
+        style="display:inline-block;background:#16a34a;color:white;padding:8px 16px;border-radius:10px;font-size:0.78rem;font-weight:700;text-decoration:none;margin-bottom:10px">
+        🌐 點此開啟電子入境卡官網
+      </a>
+      <div style="font-size:0.78rem;line-height:1.8;color:#374151">
+        <b>填寫流程：</b><br>
+        1️⃣ 拍照護照（文字清晰）→ 上傳<br>
+        2️⃣ 系統自動抓取資料，<span style="color:#dc2626;font-weight:700">名字/護照號碼一定要核對！</span><br>
+        3️⃣ 入境 <b>4/17</b>（OZ714）・出境 <b>4/23</b>（OZ713）<br>
+        4️⃣ 簽證欄位不用填（台灣免簽）<br>
+        5️⃣ 住宿地址填第一天民宿地址/電話<br>
+        6️⃣ Jung & Chi 兩人都要 → 「添加申報人」→ 重複步驟<br>
+        7️⃣ 全部提交 → 選申報人 → <b>存PDF到手機</b><br>
+        <br>
+        ✏️ <b>要修改：</b>信件找 Edit Information → 右下角 Edit → 重新下載PDF
+      </div>
+    </div>
+  </div>
+
+  <!-- SeS accordion -->
+  <div class="accordion-item">
+    <div class="accordion-head" onclick="toggleAcc(this)">
+      🔵 SeS 自動通關（入境｜機場現場申辦・效期5年）<span class="acc-chevron">▼</span>
+    </div>
+    <div class="accordion-body">
+      <div style="font-size:0.78rem;line-height:1.8;color:#374151">
+        <div style="background:#dbeafe;border-radius:8px;padding:8px;margin-bottom:8px;font-size:0.76rem;color:#1e3a8a">
+          💡 免費申辦 · 10–15秒快速入境 · 入境出境都能用<br>
+          ⚠️ <b>第一次入境必須走人工通道</b>，抵達後在機場辦理，<b>回程出境就能用</b>
+        </div>
+        <b>申辦地點：</b>仁川T2 F區自動通關申請台<br>
+        <b>申辦流程：</b><br>
+        1️⃣ 帶護照至SeS登記中心<br>
+        2️⃣ 提供護照 + 填基本資料（電話填台灣手機）<br>
+        3️⃣ 掃指紋 + 拍臉部照片（約5分鐘）<br>
+        4️⃣ 護照背頁貼SeS貼紙 → 完成！<br>
+        <br>
+        <b>使用時：</b>掃護照 → 進閘門 → 指紋 → 臉部辨識 → 通過
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart Pass accordion -->
+  <div class="accordion-item" style="margin-bottom:14px">
+    <div class="accordion-head" onclick="toggleAcc(this)">
+      🟡 Smart Pass 出境（4/23 回程仁川T2出境用）<span class="acc-chevron">▼</span>
+    </div>
+    <div class="accordion-body">
+      <div style="background:#fef3c7;border-radius:8px;padding:8px;margin-bottom:8px;font-size:0.76rem;color:#92400e">
+        ⚠️ 僅限仁川機場出境 · 護照+登機證仍需隨身攜帶<br>
+        📍 T2 3樓 1、2號出境閘門（找橘色標記）
+      </div>
+      <div style="font-size:0.78rem;line-height:1.8;color:#374151">
+        <b>事前準備（只需做一次）：</b><br>
+        1️⃣ 下載 <b>「ICN Smart Pass」App</b><br>
+        2️⃣ Email 註冊 → 掃護照 → 拍臉部 → 完成登錄<br>
+        <br>
+        <b>出境當天（4/23早上）：</b><br>
+        出境前30分鐘 → App上傳登機證OZ713 → 走橘色閘門刷臉<br>
+        <br>
+        <b>完整流程：</b>退稅 → 報到 → <b>Smart Pass橘色閘門</b> → 安檢 → <b>SeS自動通關</b> → 免稅店 → 登機 ✈️
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <a href="https://apps.apple.com/app/icn-smartpass/id1435578018" target="_blank"
+          style="background:#000;color:white;padding:6px 12px;border-radius:8px;font-size:0.7rem;font-weight:700;text-decoration:none"> iOS App</a>
+        <a href="https://play.google.com/store/apps/details?id=kr.co.inn.smartpass" target="_blank"
+          style="background:#34a853;color:white;padding:6px 12px;border-radius:8px;font-size:0.7rem;font-weight:700;text-decoration:none"> Android App</a>
+        <a href="https://www.airport.kr/ap/zh/svc/smartPassInfo.do" target="_blank"
+          style="background:#f59e0b;color:white;padding:6px 12px;border-radius:8px;font-size:0.7rem;font-weight:700;text-decoration:none"> 官方說明</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">📅 7天行程總覽</div>
+
+  <!-- DAY1 -->
+  <div class="day-card" id="dc1">
+    <div class="day-header" onclick="toggleDay('dc1')">
+      <div class="day-badge"><span class="day-num">1</span>Day</div>
+      <div class="day-info">
+        <div class="day-title">✈ 抵達首爾 · 東大門深夜食堂</div>
+        <div class="day-date">4月17日（五）</div>
+        <div class="day-tags">
+          <span class="tag tag-blue">🛬 仁川機場</span>
+          <span class="tag tag-orange">🍖 韓式烤肉</span>
+          <span class="tag tag-green">AREX</span>
+        </div>
+      </div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="day-body">
+      <table class="schedule-table">
+        <tr><th>時間</th><th>行程</th></tr>
+        <tr><td class="time-cell">11:00</td><td><div class="spot-name">嘉義高鐵出發</div><div class="spot-sub">搭乘台灣高鐵→桃園</div></td></tr>
+        <tr><td class="time-cell">12:18</td><td><div class="spot-name">桃園高鐵站下車</div><div class="spot-sub">轉機場捷運往第二航廈</div></td></tr>
+        <tr><td class="time-cell">17:10</td><td><div class="spot-name">🛫 OZ714 起飛</div><div class="spot-sub">韓亞航空 桃園T2→仁川T2</div></td></tr>
+        <tr><td class="time-cell">20:40</td><td><div class="spot-name">🛬 仁川機場T2 抵達</div><div class="spot-sub">인천공항 2터미널역 A11</div></td></tr>
+        <tr><td class="time-cell">21:30</td><td><div class="spot-name">🚇 搭 AREX 直達車</div><div class="spot-sub">仁川T2(A11)→首爾站(A01) 約43分</div></td></tr>
+        <tr><td class="time-cell">23:00</td><td><div class="spot-name">🏠 Check-in 民宿</div><div class="spot-sub">東大門站 128/421 9號出口</div></td></tr>
+        <tr><td class="time-cell">晚餐</td><td><div class="spot-name">🍖 老張河南豬肉家</div><div class="spot-sub">하남돼지집 동대문점 · 韓式烤肉</div></td></tr>
+      </table>
+      <div class="accordion-item">
+        <div class="accordion-head" onclick="toggleAcc(this)">
+          🚇 詳細交通步驟 <span class="acc-chevron">▼</span>
+        </div>
+        <div class="accordion-body">
+          <div class="transport-step">
+            <div class="step-dot line-ktx">高鐵</div>
+            <div class="step-text">嘉義站 11:00 → 桃園站 12:18（台灣高鐵 THSRapp購票）</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot line-arex">機捷</div>
+            <div class="step-text">桃園高鐵站 → 第二航廈（機場捷運直達，約17分）</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot" style="background:#e11d48">✈</div>
+            <div class="step-text">桃園T2 17:10 OZ714→ 仁川T2 20:40（韓亞航空）</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot line-arex">AREX</div>
+            <div class="step-text">仁川T2(A11) → 首爾站(A01) AREX直達 43分 約₩9,500</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot line-4">4</div>
+            <div class="step-text">首爾站 4號線(淺藍) → 東大門站(128/421) 下9號出口</div>
+          </div>
+        </div>
+      </div>
+      <div class="cost-card">
+        <div class="cost-title">💰 Day1 費用小計</div>
+        <div class="cost-item"><span>高鐵（嘉義→桃園）</span><span>NT$ 810/人</span></div>
+        <div class="cost-item"><span>機場捷運（來回）</span><span>NT$ 25/人</span></div>
+        <div class="cost-item"><span>OZ714 機票（攤）</span><span>NT$ 8,150/人</span></div>
+        <div class="cost-item"><span>AREX 直達車</span><span>約 NT$ 125/人</span></div>
+        <div class="cost-item"><span>🧮 小計</span><span>NT$ ~9,110/人</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY2 -->
+  <div class="day-card" id="dc2">
+    <div class="day-header" onclick="toggleDay('dc2')">
+      <div class="day-badge"><span class="day-num">2</span>Day</div>
+      <div class="day-info">
+        <div class="day-title">💇 京東市場 · HOSU DOSAN · 聖水洞</div>
+        <div class="day-date">4月18日（六）</div>
+        <div class="day-tags">
+          <span class="tag tag-pink">💇 剪染髮</span>
+          <span class="tag tag-blue">🏪 京東市場</span>
+          <span class="tag tag-orange">🍗 BHC炸雞</span>
+        </div>
+      </div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="day-body">
+      <table class="schedule-table">
+        <tr><th>時間</th><th>行程</th></tr>
+        <tr><td class="time-cell">09:00</td><td><div class="spot-name">💱 明洞換匯所</div><div class="spot-sub">東大門4號線→明洞站424 5號出口<br>最優惠匯率，換足韓元現金</div></td></tr>
+        <tr><td class="time-cell">10:00</td><td><div class="spot-name">🏪 京東市場（경동시장）</div><div class="spot-sub">明洞→東大門→祭基洞(125) 2號出口步行5分</div></td></tr>
+        <tr><td class="time-cell">10:30</td><td><div class="spot-name">☕ 1960京東星巴克</div><div class="spot-sub">스타벅스경동1960점 · 復古戲院建築</div></td></tr>
+        <tr><td class="time-cell">14:15</td><td><div class="spot-name">💇 HOSU DOSAN 清潭洞</div><div class="spot-sub">清涼里→十里站→水仁盆唐線→狎鷗亭羅德奧5號出口，步行10分</div></td></tr>
+        <tr><td class="time-cell">19:30</td><td><div class="spot-name">🍗 BBQ/BHC 炸雞</div><div class="spot-sub">回東大門覓食，逛新和平商場</div></td></tr>
+      </table>
+      <div class="accordion-item">
+        <div class="accordion-head" onclick="toggleAcc(this)">🚇 HOSU DOSAN 交通路線 <span class="acc-chevron">▼</span></div>
+        <div class="accordion-body">
+          <div class="transport-step">
+            <div class="step-dot line-1">1</div>
+            <div class="step-text">東大門(128) 1號線 → 清涼里站換乘京義中央線</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot" style="background:#0891b2">盆</div>
+            <div class="step-text">十里站 → 換乘水仁盆唐線</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot" style="background:#f59e0b">羅</div>
+            <div class="step-text">狎鷗亭羅德奧站 5號出口，步行約10分</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY3 -->
+  <div class="day-card" id="dc3">
+    <div class="day-header" onclick="toggleDay('dc3')">
+      <div class="day-badge"><span class="day-num">3</span>Day</div>
+      <div class="day-info">
+        <div class="day-title">📚 水原星空圖書館 · 華城古城</div>
+        <div class="day-date">4月19日（日）</div>
+        <div class="day-tags">
+          <span class="tag tag-blue">🛍 Starfield</span>
+          <span class="tag tag-green">📚 星空圖書館</span>
+          <span class="tag tag-orange">🏰 水原華城</span>
+        </div>
+      </div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="day-body">
+      <table class="schedule-table">
+        <tr><th>時間</th><th>行程</th></tr>
+        <tr><td class="time-cell">08:30</td><td><div class="spot-name">🚇 東大門→華西站</div><div class="spot-sub">1號線(深藍) P154/176 1號出口<br>⚠️ 搭往水原/西東灘/新昌方向</div></td></tr>
+        <tr><td class="time-cell">09:30</td><td><div class="spot-name">🛍 水原 Starfield 購物中心</div><div class="spot-sub">早午餐＋逛街</div></td></tr>
+        <tr><td class="time-cell">10:00</td><td><div class="spot-name">📚 星空圖書館</div><div class="spot-sub">中庭往上拍書牆 · 搭電扶梯到高樓層俯拍</div></td></tr>
+        <tr><td class="time-cell">10:30</td><td><div class="spot-name">🥯 倫敦貝果博物館</div><div class="spot-sub">先到2樓登記候位，拍完圖書館再回來用餐</div></td></tr>
+        <tr><td class="time-cell">下午</td><td><div class="spot-name">🏰 水原華城（수원 화성行宮）</div><div class="spot-sub">計程車前往，票約₩1,000</div></td></tr>
+        <tr><td class="time-cell">傍晚</td><td><div class="spot-name">🚕 計程車回華西站</div><div class="spot-sub">1號線返回東大門(128)</div></td></tr>
+      </table>
+      <div class="accordion-item">
+        <div class="accordion-head" onclick="toggleAcc(this)">🚇 1號線注意事項 <span class="acc-chevron">▼</span></div>
+        <div class="accordion-body">
+          <p>⚠️ <strong>關鍵提醒：1號線有分支線！</strong></p>
+          <br>
+          <div class="transport-step">
+            <div class="step-dot line-1">1</div>
+            <div class="step-text"><strong>一定要搭往：水原 / 西東灘 / 新昌(Seodongtan/Sinchang P177)方向</strong><br>千萬別搭錯方向！</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot line-taxi">🚕</div>
+            <div class="step-text">Starfield → 水原華城：建議搭 Kakao T 叫車，約10分鐘</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY4 -->
+  <div class="day-card" id="dc4">
+    <div class="day-header" onclick="toggleDay('dc4')">
+      <div class="day-badge"><span class="day-num">4</span>Day</div>
+      <div class="day-info">
+        <div class="day-title">🎨 弘大 · 南大門 · DDP夜遊</div>
+        <div class="day-date">4月20日（一）</div>
+        <div class="day-tags">
+          <span class="tag tag-pink">🎨 弘大商圈</span>
+          <span class="tag tag-blue">🌉 DDP</span>
+          <span class="tag tag-green">🏛 南大門</span>
+        </div>
+      </div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="day-body">
+      <table class="schedule-table">
+        <tr><th>時間</th><th>行程</th></tr>
+        <tr><td class="time-cell">中午</td><td><div class="spot-name">🎨 弘大入口站</div><div class="spot-sub">東大門→DDP站205→轉2號線→弘大入口239 8號出口</div></td></tr>
+        <tr><td class="time-cell">午餐</td><td><div class="spot-name">🥩 豚壽百豬肉湯飯</div><div class="spot-sub">돈수백 홍대직영점 · 弘大必吃</div></td></tr>
+        <tr><td class="time-cell">下午</td><td><div class="spot-name">🏛 南大門市場</div><div class="spot-sub">弘大→DDP站→轉4號線→會賢站425 5號出口</div></td></tr>
+        <tr><td class="time-cell">晚上</td><td><div class="spot-name">🌉 東大門設計廣場 DDP</div><div class="spot-sub">東大門站128/421下車<br>散步→興仁之門→清溪川→民宿</div></td></tr>
+      </table>
+      <div class="accordion-item">
+        <div class="accordion-head" onclick="toggleAcc(this)">🔗 DDP Naver地圖連結 <span class="acc-chevron">▼</span></div>
+        <div class="accordion-body">
+          <div class="map-links">
+            <a class="map-link naver-link" href="https://map.naver.com/v5/search/동대문디자인플라자" target="_blank">🟢 Naver Map DDP</a>
+            <a class="map-link kakao-link" href="https://place.map.kakao.com/search/동대문디자인플라자" target="_blank">🟡 Kakao 韓巢</a>
+          </div>
+          <br>
+          <div class="transport-step">
+            <div class="step-dot line-2">2</div>
+            <div class="step-text">弘大입구(239) → 東大門歷史文化公園(205) 直達</div>
+          </div>
+          <div class="transport-step">
+            <div class="step-dot line-4">4</div>
+            <div class="step-text">DDP(428站) → 會賢(425) 3站</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY5 -->
+  <div class="day-card" id="dc5">
+    <div class="day-header" onclick="toggleDay('dc5')">
+      <div class="day-badge"><span class="day-num">5</span>Day</div>
+      <div class="day-info">
+        <div class="day-title">🌊 漢江泡麵 · Seoul Sky夜景</div>
+        <div class="day-date">4月21日（二）</div>
+        <div class="day-tags">
+          <span class="tag tag-blue">🍜 漢江公園</span>
+          <span class="tag tag-pink">🌃 Seoul Sky</span>
+          <span class="tag tag-green">🎡 蠶室</span>
+        </div>
+      </div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="day-body">
+      <table class="schedule-table">
+        <tr><th>時間</th><th>行程</th></tr>
+        <tr><td class="time-cell">中午</td><td><div class="spot-name">🍜 漢江公園泡麵體驗</div><div class="spot-sub">東大門→1號線→鐘路三街→轉5號線→汝矣渡口(527) 1號出口直走</div></td></tr>
+        <tr><td class="time-cell">下午</td><td><div class="spot-name">🚇 前往蠶室</div><div class="spot-sub">汝矣渡口(527)→忠正路轉2號線→蠶室(216) 8號出口</div></td></tr>
+        <tr><td class="time-cell">下午</td><td><div class="spot-name">🎡 樂天世界</div><div class="spot-sub">蠶室站旁 · 可自行決定是否入場</div></td></tr>
+        <tr><td class="time-cell">晚上</td><td><div class="spot-name">🌃 Seoul Sky 夜景</div><div class="spot-sub">樂天世界塔 123層展望台 · 預購票較便宜</div></td></tr>
+      </table>
+      <div class="accordion-item">
+        <div class="accordion-head" onclick="toggleAcc(this)">🌃 Seoul Sky 購票建議 <span class="acc-chevron">▼</span></div>
+        <div class="accordion-body">
+          <p>💡 <strong>建議提前網路預購</strong>（現場排隊需等1-2小時）</p>
+          <br>
+          <p>🔗 Klook / Kkday 皆有販售，可用台灣信用卡付款</p>
+          <br>
+          <p>🌆 日落前1小時入場最美（4月約18:30-19:00日落）</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY6 -->
+  <div class="day-card" id="dc6">
+    <div class="day-header" onclick="toggleDay('dc6')">
+      <div class="day-badge"><span class="day-num">6</span>Day</div>
+      <div class="day-info">
+        <div class="day-title">🏯 景福宮 · 北村韓屋 · 昌德宮</div>
+        <div class="day-date">4月22日（三）</div>
+        <div class="day-tags">
+          <span class="tag tag-orange">🏯 景福宮</span>
+          <span class="tag tag-green">🏘 北村</span>
+          <span class="tag tag-pink">🍲 蔘雞湯</span>
+        </div>
+      </div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="day-body">
+      <table class="schedule-table">
+        <tr><th>時間</th><th>行程</th></tr>
+        <tr><td class="time-cell">09:00</td><td><div class="spot-name">🚇 東大門→景福宮</div><div class="spot-sub">1號線→鐘路三街130→轉3號線→景福宮站327 5號出口，光化門方向</div></td></tr>
+        <tr><td class="time-cell">10:00</td><td><div class="spot-name">🏯 景福宮漫遊</div><div class="spot-sub">光化門守門將換崗儀式 10:00<br>中文導覽：興禮門內服務處前集合</div></td></tr>
+        <tr><td class="time-cell">12:00</td><td><div class="spot-name">🍲 土俗村蔘雞湯</div><div class="spot-sub">토속촌 삼계탕 · 景福宮周邊名店</div></td></tr>
+        <tr><td class="time-cell">下午</td><td><div class="spot-name">🏘 北村韓屋村</div><div class="spot-sub">安國站306 步行可達</div></td></tr>
+        <tr><td class="time-cell">下午</td><td><div class="spot-name">🌿 三清洞咖啡街</div><div class="spot-sub">藝廊 · 獨立咖啡廳 · 特色小店</div></td></tr>
+        <tr><td class="time-cell">下午</td><td><div class="spot-name">🏰 昌德宮</div><div class="spot-sub">안국역 步行可達</div></td></tr>
+        <tr><td class="time-cell">晚上</td><td><div class="spot-name">🌉 DDP夜遊＋清溪川</div><div class="spot-sub">3號線→乙支路3街→轉4號線→東大門歷史文化公園站</div></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- DAY7 -->
+  <div class="day-card" id="dc7">
+    <div class="day-header" onclick="toggleDay('dc7')">
+      <div class="day-badge"><span class="day-num">7</span>Day</div>
+      <div class="day-info">
+        <div class="day-title">🛫 回台灣 · 旅程結束</div>
+        <div class="day-date">4月23日（四）</div>
+        <div class="day-tags">
+          <span class="tag tag-blue">🚌 機場巴士</span>
+          <span class="tag tag-pink">✈ OZ713</span>
+          <span class="tag tag-green">🏠 返嘉義</span>
+        </div>
+      </div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="day-body">
+      <table class="schedule-table">
+        <tr><th>時間</th><th>行程</th></tr>
+        <tr><td class="time-cell">08:30</td><td><div class="spot-name">🏨 民宿退房</div><div class="spot-sub">行李整理，東大門退房</div></td></tr>
+        <tr><td class="time-cell">09:00</td><td><div class="spot-name">🚌 機場巴士 6702號</div><div class="spot-sub">東大門→仁川機場第二航廈<br>約70-90分鐘，先預留充足時間</div></td></tr>
+        <tr><td class="time-cell">11:00</td><td><div class="spot-name">📋 退稅辦理</div><div class="spot-sub">仁川T2 3樓D/E區自助退稅機<br>詳見退稅SOP流程</div></td></tr>
+        <tr><td class="time-cell">14:05</td><td><div class="spot-name">✈ OZ713 起飛</div><div class="spot-sub">仁川T2→桃園T2 韓亞航空</div></td></tr>
+        <tr><td class="time-cell">15:35</td><td><div class="spot-name">🛬 桃園T2 抵達</div><div class="spot-sub">機場捷運→桃園高鐵站</div></td></tr>
+        <tr><td class="time-cell">傍晚</td><td><div class="spot-name">🏠 返回嘉義溫馨的家 🎉</div><div class="spot-sub">高鐵桃園→嘉義，開車回家</div></td></tr>
+      </table>
+      <div class="accordion-item">
+        <div class="accordion-head" onclick="toggleAcc(this)">📋 仁川機場T2退稅流程 <span class="acc-chevron">▼</span></div>
+        <div class="accordion-body">
+          <p><strong>📍 管制區外（報到前）：</strong></p><br>
+          <div class="transport-step"><div class="step-dot" style="background:#1e3a8a">1</div><div class="step-text">找H區或D/E區自助退稅機，選中文介面</div></div>
+          <div class="transport-step"><div class="step-dot" style="background:#1e3a8a">2</div><div class="step-text">掃描護照資料頁（推向左上角讀取）</div></div>
+          <div class="transport-step"><div class="step-dot" style="background:#1e3a8a">3</div><div class="step-text">掃描所有退稅單條碼，按「掃碼完畢」</div></div>
+          <div class="transport-step"><div class="step-dot" style="background:#16a34a">O</div><div class="step-text">全「O」→直接過關；若「X」→攜帶未拆封商品至海關檢查蓋章</div></div>
+          <br>
+          <p><strong>📍 管制區內（安檢出境後）：</strong></p><br>
+          <div class="transport-step"><div class="step-dot" style="background:#7c3aed">$</div><div class="step-text">249號登機門附近退稅機 → 再次掃護照 → 選現金退款</div></div>
+        </div>
+      </div>
+      <div class="cost-card">
+        <div class="cost-title">💰 Day7 費用小計</div>
+        <div class="cost-item"><span>高鐵（桃園→嘉義）</span><span>NT$ 920/人</span></div>
+        <div class="cost-item"><span>機場捷運</span><span>NT$ 25/人</span></div>
+        <div class="cost-item"><span>🧮 小計</span><span>NT$ 945/人</span></div>
+      </div>
+    </div>
+  </div>
+</div><!-- end panel-home -->
+
+<!-- ══ ITINERARY PANEL ══ -->
+<div class="panel" id="panel-itinerary">
+  <!-- Day chip selector -->
+  <div style="position:sticky;top:110px;z-index:90;background:linear-gradient(to bottom,#fff5fb,rgba(255,245,251,0.95));padding:10px 0 8px;margin:-16px -16px 14px;padding-left:16px;padding-right:16px;border-bottom:1.5px solid #f9d0e8;backdrop-filter:blur(8px)">
+    <div style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px" id="day-chips">
+      <button class="day-chip active-chip" onclick="showDayPanel(1,this)">🛬 D1</button>
+      <button class="day-chip" onclick="showDayPanel(2,this)">💇 D2</button>
+      <button class="day-chip" onclick="showDayPanel(3,this)">📚 D3</button>
+      <button class="day-chip" onclick="showDayPanel(4,this)">🎨 D4</button>
+      <button class="day-chip" onclick="showDayPanel(5,this)">🌊 D5</button>
+      <button class="day-chip" onclick="showDayPanel(6,this)">🏯 D6</button>
+      <button class="day-chip" onclick="showDayPanel(7,this)">🛫 D7</button>
+    </div>
+  </div>
+
+  <!-- Day sub-panels -->
+  <div id="itin-day1" class="itin-day active-itin">
+    <div class="section-title">🛬 Day1 · 4/17（五）抵達首爾</div>
+    <div class="naver-route-bar">
+      <span class="route-label">🗺 當日路線導航</span>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.4691,126.4505&end=37.5549,126.9706&name=%EC%84%9C%EC%9A%B8%EC%97%AD" target="_blank" class="naver-btn">仁川→首爾站</a>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5549,126.9706&end=37.5718,127.0076&name=%EB%8F%99%EB%8C%80%EB%AC%B8" target="_blank" class="naver-btn">首爾站→東大門</a>
+    </div>
+    <table class="schedule-table">
+      <tr><th>時間</th><th>行程 &amp; 交通</th></tr>
+      <tr><td class="time-cell">11:00</td><td><div class="spot-name">嘉義高鐵出發</div><div class="spot-sub">搭台灣高鐵→桃園站 12:18 抵</div></td></tr>
+      <tr><td class="time-cell">17:10</td><td><div class="spot-name">🛫 OZ714 桃園T2起飛</div><div class="spot-sub">韓亞航空→仁川T2 20:40 抵</div></td></tr>
+      <tr><td class="time-cell">21:00</td><td><div class="spot-name">🚂 AREX 直達車</div><div class="spot-sub">仁川T2(A11)→首爾站(A01) 約43分 ₩9,500<br><a href="https://map.naver.com/v5/search/AREX+인천공항2터미널역" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">22:00</td><td><div class="spot-name">🚇 首爾站→東大門</div><div class="spot-sub">4號線(淺藍) → 동대문역(128/421) 9號出口<br><a href="https://map.naver.com/v5/directions/-/-/-/transit?goal=37.5718,127.0076" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 導航到東大門</a></div></td></tr>
+      <tr><td class="time-cell">晚餐</td><td><div class="spot-name">🍖 老張河南豬肉家</div><div class="spot-sub">하남돼지집 동대문점 · 韓式烤肉<br><a href="https://map.naver.com/v5/search/하남돼지집+동대문점" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+    </table>
+  </div>
+
+  <div id="itin-day2" class="itin-day">
+    <div class="section-title">💇 Day2 · 4/18（六）京東市場+HOSU DOSAN</div>
+    <div class="naver-route-bar">
+      <span class="route-label">🗺 當日路線</span>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.5636,126.9869" target="_blank" class="naver-btn">東大門→明洞</a>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5636,126.9869&end=37.5799,127.0415" target="_blank" class="naver-btn">明洞→京東市場</a>
+      <a href="https://map.naver.com/v5/search/HOSU+DOSAN+압구정" target="_blank" class="naver-btn">HOSU DOSAN</a>
+    </div>
+    <table class="schedule-table">
+      <tr><th>時間</th><th>行程 &amp; 交通</th></tr>
+      <tr><td class="time-cell">09:00</td><td><div class="spot-name">💱 明洞換匯所</div><div class="spot-sub">東大門 4號線→明洞(424) 5號出口<br><a href="https://map.naver.com/v5/search/명동+환전소" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 找換匯所</a></div></td></tr>
+      <tr><td class="time-cell">10:00</td><td><div class="spot-name">🏪 京東市場 경동시장</div><div class="spot-sub">明洞→東大門→祭基洞(125) 1號線→2號出口步行5分<br><a href="https://map.naver.com/v5/search/경동시장" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">10:30</td><td><div class="spot-name">☕ 1960京東星巴克</div><div class="spot-sub">스타벅스경동1960점<br><a href="https://map.naver.com/v5/search/스타벅스경동1960점" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">14:15</td><td><div class="spot-name">💇 HOSU DOSAN 清潭洞</div><div class="spot-sub">清涼里(京義中央線)→十里→水仁盆唐線→狎鷗亭羅德奧5號出口步行10分<br><a href="https://map.naver.com/v5/search/HOSU+DOSAN+도산" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">19:30</td><td><div class="spot-name">🍗 BBQ/BHC 炸雞 回東大門</div><div class="spot-sub">新和平商場逛逛<br><a href="https://map.naver.com/v5/search/bhc치킨+동대문" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 找BHC</a></div></td></tr>
+    </table>
+  </div>
+
+  <div id="itin-day3" class="itin-day">
+    <div class="section-title">📚 Day3 · 4/19（日）水原星空圖書館＋華城</div>
+    <div class="naver-route-bar">
+      <span class="route-label">🗺 當日路線</span>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.2643,127.0287" target="_blank" class="naver-btn">東大門→水原Starfield</a>
+      <a href="https://map.naver.com/v5/search/수원화성" target="_blank" class="naver-btn">水原華城</a>
+    </div>
+    <table class="schedule-table">
+      <tr><th>時間</th><th>行程 &amp; 交通</th></tr>
+      <tr><td class="time-cell">08:30</td><td><div class="spot-name">🚇 東大門→華西站</div><div class="spot-sub">1號線(深藍) P176 1號出口 ⚠️搭往水原/西東灘/新昌方向！<br><a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.2794,127.0177" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 導航路線</a></div></td></tr>
+      <tr><td class="time-cell">09:30</td><td><div class="spot-name">🛍 水原 Starfield</div><div class="spot-sub"><a href="https://map.naver.com/v5/search/스타필드+수원" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">10:00</td><td><div class="spot-name">📚 星空圖書館</div><div class="spot-sub">中庭往上拍書牆 · 高樓層俯拍<br><a href="https://map.naver.com/v5/search/별마당도서관+수원스타필드" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">10:30</td><td><div class="spot-name">🥯 倫敦貝果博物館 2F</div><div class="spot-sub">先登記候位再去拍照<br><a href="https://map.naver.com/v5/search/런던베이글뮤지엄+수원스타필드" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">下午</td><td><div class="spot-name">🏰 水原華城 행궁</div><div class="spot-sub">🚕 計程車前往（Kakao T叫車）<br><a href="https://map.naver.com/v5/search/수원화성" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">傍晚</td><td><div class="spot-name">🚇 計程車回華西站→東大門</div><div class="spot-sub">1號線(深藍) 回東大門(128)</div></td></tr>
+    </table>
+  </div>
+
+  <div id="itin-day4" class="itin-day">
+    <div class="section-title">🎨 Day4 · 4/20（一）弘大+南大門+DDP</div>
+    <div class="naver-route-bar">
+      <span class="route-label">🗺 當日路線</span>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.5573,126.9234" target="_blank" class="naver-btn">東大門→弘大</a>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5573,126.9234&end=37.5578,126.9768" target="_blank" class="naver-btn">弘大→南大門</a>
+      <a href="https://map.naver.com/v5/search/동대문디자인플라자" target="_blank" class="naver-btn">DDP</a>
+    </div>
+    <table class="schedule-table">
+      <tr><th>時間</th><th>行程 &amp; 交通</th></tr>
+      <tr><td class="time-cell">中午</td><td><div class="spot-name">🎨 弘大入口</div><div class="spot-sub">東大門→DDP站(205) 轉2號線→弘大入口(239) 8號出口<br><a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5669,127.0095&end=37.5573,126.9234" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 導航路線</a></div></td></tr>
+      <tr><td class="time-cell">午餐</td><td><div class="spot-name">🥩 豚壽百豬肉湯飯</div><div class="spot-sub">돈수백 홍대직영점<br><a href="https://map.naver.com/v5/search/돈수백+홍대" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">下午</td><td><div class="spot-name">🏛 南大門市場</div><div class="spot-sub">弘大→DDP站→4號線→會賢(425) 5號出口<br><a href="https://map.naver.com/v5/search/남대문시장" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">晚上</td><td><div class="spot-name">🌉 DDP東大門設計廣場</div><div class="spot-sub">東大門站(128/421)→清溪川→興仁之門→散步回民宿<br><a href="https://map.naver.com/v5/search/동대문디자인플라자" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+    </table>
+  </div>
+
+  <div id="itin-day5" class="itin-day">
+    <div class="section-title">🌊 Day5 · 4/21（二）漢江泡麵+Seoul Sky</div>
+    <div class="naver-route-bar">
+      <span class="route-label">🗺 當日路線</span>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.5260,126.9320" target="_blank" class="naver-btn">東大門→漢江公園</a>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5260,126.9320&end=37.5126,127.1025" target="_blank" class="naver-btn">漢江→蠶室Seoul Sky</a>
+    </div>
+    <table class="schedule-table">
+      <tr><th>時間</th><th>行程 &amp; 交通</th></tr>
+      <tr><td class="time-cell">中午</td><td><div class="spot-name">🍜 漢江公園泡麵</div><div class="spot-sub">東大門→1號線→鐘路三街→5號線→汝矣渡口(527) 1號出口<br><a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.5260,126.9320" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 導航路線</a></div></td></tr>
+      <tr><td class="time-cell">下午</td><td><div class="spot-name">🚇 前往蠶室</div><div class="spot-sub">汝矣渡口(527)→忠正路→轉2號線→蠶室(216) 8號出口<br><a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5260,126.9320&end=37.5126,127.1025" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 導航路線</a></div></td></tr>
+      <tr><td class="time-cell">晚上</td><td><div class="spot-name">🌃 Seoul Sky 樂天世界塔</div><div class="spot-sub">123層展望台夜景 · 建議提前Klook/Kkday購票<br><a href="https://map.naver.com/v5/search/롯데월드타워+서울스카이" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+    </table>
+  </div>
+
+  <div id="itin-day6" class="itin-day">
+    <div class="section-title">🏯 Day6 · 4/22（三）景福宮+北村+昌德宮</div>
+    <div class="naver-route-bar">
+      <span class="route-label">🗺 當日路線</span>
+      <a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.5796,126.9770" target="_blank" class="naver-btn">東大門→景福宮</a>
+      <a href="https://map.naver.com/v5/search/북촌한옥마을" target="_blank" class="naver-btn">北村韓屋村</a>
+      <a href="https://map.naver.com/v5/search/창덕궁" target="_blank" class="naver-btn">昌德宮</a>
+    </div>
+    <table class="schedule-table">
+      <tr><th>時間</th><th>行程 &amp; 交通</th></tr>
+      <tr><td class="time-cell">09:00</td><td><div class="spot-name">🚇 東大門→景福宮</div><div class="spot-sub">1號線→鐘路三街(130)→轉3號線→景福宮(327) 5號出口<br><a href="https://map.naver.com/v5/directions/-/-/-/transit?start=37.5718,127.0076&end=37.5796,126.9770" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 導航路線</a></div></td></tr>
+      <tr><td class="time-cell">10:00</td><td><div class="spot-name">🏯 景福宮 守門將換崗</div><div class="spot-sub">10:00換崗儀式 · 中文導覽：興禮門內服務處<br><a href="https://map.naver.com/v5/search/경복궁" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">12:00</td><td><div class="spot-name">🍲 土俗村蔘雞湯</div><div class="spot-sub">토속촌 삼계탕<br><a href="https://map.naver.com/v5/search/토속촌삼계탕" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">下午</td><td><div class="spot-name">🏘 北村韓屋村→三清洞</div><div class="spot-sub">安國站(306) 步行可達<br><a href="https://map.naver.com/v5/search/북촌한옥마을" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 北村</a> &nbsp;<a href="https://map.naver.com/v5/search/삼청동" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 三清洞</a></div></td></tr>
+      <tr><td class="time-cell">下午</td><td><div class="spot-name">🏰 昌德宮</div><div class="spot-sub">안국역 步行可達<br><a href="https://map.naver.com/v5/search/창덕궁" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 Naver地圖</a></div></td></tr>
+      <tr><td class="time-cell">晚上</td><td><div class="spot-name">🌉 DDP夜遊+清溪川</div><div class="spot-sub">3號線→乙支路3街→轉4號線→東大門歷史文化公園站<br><a href="https://map.naver.com/v5/search/동대문디자인플라자" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 DDP</a></div></td></tr>
+    </table>
+  </div>
+
+  <div id="itin-day7" class="itin-day">
+    <div class="section-title">🛫 Day7 · 4/23（四）回台灣</div>
+    <div class="naver-route-bar">
+      <span class="route-label">🗺 當日路線</span>
+      <a href="https://map.naver.com/v5/search/공항버스+6702" target="_blank" class="naver-btn">機場巴士6702</a>
+      <a href="https://map.naver.com/v5/search/인천국제공항+제2터미널" target="_blank" class="naver-btn">仁川T2</a>
+    </div>
+    <table class="schedule-table">
+      <tr><th>時間</th><th>行程 &amp; 交通</th></tr>
+      <tr><td class="time-cell">08:30</td><td><div class="spot-name">🏨 民宿退房</div><div class="spot-sub">整理行李，東大門出發</div></td></tr>
+      <tr><td class="time-cell">09:00</td><td><div class="spot-name">🚌 機場巴士 6702號</div><div class="spot-sub">東大門→仁川機場T2 約70-90分<br><a href="https://map.naver.com/v5/search/공항버스+6702+동대문" target="_blank" style="color:#d64f8c;font-weight:700;font-size:0.72rem">🟢 找巴士站</a></div></td></tr>
+      <tr><td class="time-cell">11:00</td><td><div class="spot-name">📋 退稅辦理</div><div class="spot-sub">仁川T2 3樓D/E區自助退稅機</div></td></tr>
+      <tr><td class="time-cell">14:05</td><td><div class="spot-name">✈ OZ713 起飛→台灣</div><div class="spot-sub">韓亞航空 仁川T2→桃園T2 15:35抵</div></td></tr>
+      <tr><td class="time-cell">傍晚</td><td><div class="spot-name">🏠 返回嘉義 🎉</div><div class="spot-sub">機捷→高鐵桃園→嘉義</div></td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ══ TRANSPORT TAB ══ -->
+<div class="panel" id="panel-transport">
+  <div class="section-title">🚇 交通完全指南</div>
+
+  <div class="tip-card">
+    <h4>✈ AREX 機場快線</h4>
+    <p>仁川T2(A11) → 首爾站(A01)，直達車約43分，₩9,500。<br>購票：仁川機場到站後，紅色 AREX 售票機。T-money 可用一般車，直達車需另購票。</p>
+  </div>
+
+  <div class="tip-card">
+    <h4>🚇 T-Money 交通卡（必購！）</h4>
+    <p>相當於台灣悠遊卡。可在 GS25、CU、7-11、emart24 儲值。地鐵、公車、計程車均可使用。<br>⚠️ 上車下車都要刷卡！</p>
+    <div class="map-links" style="margin-top:8px">
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/편의점" target="_blank">🟢 找附近便利商店</a>
+    </div>
+  </div>
+
+  <div class="tip-card">
+    <h4>🌈 氣候同行卡（短期旅遊票）</h4>
+    <p>可在地鐵自動售票機購買，選天數方案。首爾市內地鐵、公車、叮鈴鈴單車可用。<br>❌ 新盆唐線、首爾市外、機場巴士、AREX直達車不可用</p>
+  </div>
+
+  <div class="tip-card">
+    <h4>🚕 Kakao T 叫車</h4>
+    <p>韓國版 Uber，推薦用 Kakao T App 叫車，避免路邊攔車語言不通。台灣 Uber App 也可在韓使用（需事先設定信用卡）。</p>
+  </div>
+
+  <div class="section-title">🗺 路線速查</div>
+  <table class="schedule-table">
+    <tr><th>路線</th><th>顏色</th><th>常用站</th></tr>
+    <tr><td>1號線</td><td style="color:#2563eb">●深藍</td><td>首爾站·東大門·清涼里</td></tr>
+    <tr><td>2號線</td><td style="color:#16a34a">●淺綠</td><td>弘大·江南·蠶室</td></tr>
+    <tr><td>3號線</td><td style="color:#ea580c">●橘</td><td>景福宮·安國·狎鷗亭</td></tr>
+    <tr><td>4號線</td><td style="color:#0891b2">●淺藍</td><td>明洞·首爾站·東大門</td></tr>
+    <tr><td>5號線</td><td style="color:#7c3aed">●紫</td><td>光化門·汝矣渡口</td></tr>
+    <tr><td>9號線</td><td style="color:#b45309">●金</td><td>金浦機場·汝矣島</td></tr>
+    <tr><td>AREX</td><td style="color:#b45309">●橘(機場)</td><td>仁川T2↔首爾站</td></tr>
+  </table>
+
+  <div class="section-title">📱 必備 App</div>
+  <div class="info-grid">
+    <div class="info-tile"><div class="tile-icon">🗺</div><div class="tile-label">導航首選</div><div class="tile-value">Naver Map</div></div>
+    <div class="info-tile"><div class="tile-icon">🗺</div><div class="tile-label">備用導航</div><div class="tile-value">KakaoMap</div></div>
+    <div class="info-tile"><div class="tile-icon">🚕</div><div class="tile-label">叫車</div><div class="tile-value">Kakao T</div></div>
+    <div class="info-tile"><div class="tile-icon">🌐</div><div class="tile-label">翻譯</div><div class="tile-value">Papago</div></div>
+  </div>
+</div>
+
+<!-- ══ TIPS TAB ══ -->
+<div class="panel" id="panel-tips">
+  <div class="section-title">💡 韓國文化注意事項</div>
+
+  <div class="tip-card">
+    <h4>⚡ Pali-pali 빨리빨리（快快文化）</h4>
+    <p>首爾人走路、上下車、結帳都很快！跟上節奏，別在通道或驗票閘門口逗留擋道。</p>
+  </div>
+  <div class="tip-card">
+    <h4>🚌 大眾運輸禁食</h4>
+    <p>公車與地鐵上全面禁止飲食。若手持未封口飲料，司機有權拒載。博愛座即使空著也不要坐。</p>
+  </div>
+  <div class="tip-card">
+    <h4>🍽 餐廳文化</h4>
+    <p>一人一品規定（1인1메뉴）。傳統餐廳吃完後拿帳單到門口結帳，韓國沒有小費文化。飯碗不端起，用長柄湯匙吃飯，不可將筷子直插飯中。</p>
+  </div>
+  <div class="tip-card">
+    <h4>🗑 垃圾少、廁所難尋</h4>
+    <p>街頭幾乎沒有垃圾桶，隨身帶小塑膠袋。地鐵站廁所最好找，消費店家廁所不開放非消費者。</p>
+  </div>
+  <div class="tip-card">
+    <h4>🔌 電壓與插座</h4>
+    <p>韓國220V，雙圓孔插頭（Type C / Type F）。台灣手機充電器通常支援100-240V，但插頭需轉接頭（GS25、CU可購）。</p>
+  </div>
+  <div class="tip-card">
+    <h4>💳 支付方式</h4>
+    <p>信用卡普及率極高，幾乎都能刷。傳統市場、路邊攤需現金韓元。記得出發前在銀行開通跨國刷卡！</p>
+  </div>
+  <div class="tip-card">
+    <h4>🤲 雙手遞接禮儀</h4>
+    <p>遞信用卡、收據時用雙手或一手輔助另一手肘，表示尊重。與長輩互動尤其重要。</p>
+  </div>
+  <div class="tip-card">
+    <h4>🛗 電梯不按關門</h4>
+    <p>電梯設定20秒自動關門，一直按關門鍵反而重新計時，可能被翻白眼。手扶梯靠右站！</p>
+  </div>
+</div>
+
+<!-- ══ NOTES TAB ══ -->
+<div class="panel" id="panel-notes">
+  <div class="section-title">📝 我的旅行筆記</div>
+  <p style="font-size:0.78rem;color:var(--gray);margin-bottom:10px">筆記自動儲存於手機本機（localStorage），不會遺失</p>
+  <div class="notes-wrap">
+    <textarea id="my-notes" placeholder="在這裡記下你的筆記、購物清單、餐廳評價...&#10;&#10;例如：&#10;明洞換匯所 推薦哪家&#10;BBQ炸雞好吃👍&#10;景福宮導覽時間確認"></textarea>
+    <div class="notes-actions">
+      <button class="btn btn-primary" onclick="saveNotes()">💾 儲存</button>
+      <button class="btn btn-secondary" onclick="loadNotes()">📂 載入</button>
+      <button class="btn btn-danger" onclick="clearNotes()">🗑 清除</button>
+    </div>
+    <div id="notes-saved-msg" style="font-size:0.75rem;color:#16a34a;margin-top:6px;display:none">✅ 已儲存！</div>
+  </div>
+</div>
+
+<!-- ══ CHECKLIST TAB ══ -->
+<div class="panel" id="panel-checklist">
+  <div class="section-title">☑ 出發前 Check-List</div>
+
+  <div class="checklist-group">
+    <div class="cl-group-title">📄 證件與票券</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>護照與簽證（台灣人90天免簽）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>機票 OZ714/OZ713 確認</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>高鐵票（嘉義↔桃園）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>飯店/民宿確認單（列印或截圖）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>旅遊不便險保單</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>韓國電子入境卡（出發前3天填寫）</div>
+  </div>
+
+  <div class="checklist-group">
+    <div class="cl-group-title">👜 行李準備</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>舒適步行鞋（首爾多坡地階梯）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>輕便外套（4月15-20°C）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>220V 萬用轉接頭（Type C/F）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>充電器（手機/相機）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>護膚品與常備藥品</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>隨身小塑膠袋（街頭少垃圾桶）</div>
+  </div>
+
+  <div class="checklist-group">
+    <div class="cl-group-title">📱 手機準備</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>網路 SIM 卡或開通漫遊</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>下載 Naver Map</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>下載 KakaoMap</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>下載 Papago 翻譯</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>下載 Kakao T 叫車</div>
+  </div>
+
+  <div class="checklist-group">
+    <div class="cl-group-title">💳 金錢準備</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>台灣銀行換韓元（約台幣1,200元）</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>信用卡開通跨國刷卡</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>購買/準備 T-Money 交通卡</div>
+    <div class="cl-item" onclick="toggleCheck(this)"><div class="cl-checkbox"></div>了解 HOSU DOSAN 費用（付款方式）</div>
+  </div>
+
+  <div style="margin-top:12px">
+    <button class="btn btn-secondary" onclick="saveChecklist()">💾 儲存清單進度</button>
+    <button class="btn btn-danger" style="margin-left:8px" onclick="resetChecklist()">🔄 重置</button>
+  </div>
+</div>
+
+<!-- ══ COST TAB ══ -->
+<div class="panel" id="panel-cost">
+  <div class="section-title">💰 行程費用總覽</div>
+  <p style="font-size:0.78rem;color:var(--gray);margin-bottom:12px">2人同行預估費用，不含餐點、購物、旅遊不便險</p>
+
+  <div class="cost-table-wrap">
+    <table class="cost-table">
+      <tr><th>項目</th><th>2人總計</th><th>每人</th></tr>
+      <tr><td>高鐵 嘉義→桃園</td><td>NT$ 1,620</td><td>NT$ 810</td></tr>
+      <tr><td>高鐵 桃園→嘉義</td><td>NT$ 1,840</td><td>NT$ 920</td></tr>
+      <tr><td>機場捷運（來回）</td><td>NT$ 100</td><td>NT$ 50</td></tr>
+      <tr><td>✈ 首爾來回機票</td><td>NT$ 16,300</td><td>NT$ 8,150</td></tr>
+      <tr><td>AREX 仁川→首爾</td><td>NT$ 250</td><td>NT$ 125</td></tr>
+      <tr><td>首爾交通費（7天含卡）</td><td>NT$ 1,300</td><td>NT$ 650</td></tr>
+      <tr><td>💇 HOSU DOSAN 剪染</td><td>NT$ 3,290</td><td>NT$ 1,645</td></tr>
+      <tr><td>民宿住宿（6晚）</td><td>NT$ 11,600</td><td>NT$ 5,800</td></tr>
+      <tr><td>韓國網卡吃到飽</td><td>NT$ 660</td><td>NT$ 330</td></tr>
+      <tr><td><strong>🧮 合計</strong></td><td><strong>NT$ 36,920</strong></td><td><strong>NT$ 18,460</strong></td></tr>
+    </table>
+  </div>
+
+  <div style="margin-top:12px">
+    <div class="tip-card">
+      <h4>📋 額外費用參考（未含）</h4>
+      <p>• 旅遊不便險：秋蓉方案約 NT$896/人<br>• 餐費：約 NT$600-1,200/天/人<br>• 景點門票：景福宮₩3,000、Seoul Sky₩29,000<br>• 購物預算：依個人需求<br>• 水原華城交通（計程車）：約₩8,000-12,000</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAP TAB ══ -->
+<div class="panel" id="panel-map">
+  <div class="section-title">🗺 首爾熱點地圖</div>
+  <p style="font-size:0.78rem;color:var(--gray);margin-bottom:8px">點擊地圖標記查看景點資訊，點連結開啟導航</p>
+  <div id="leaflet-map"></div>
+  <div class="map-links" style="margin-top:10px">
+    <a class="map-link naver-link" href="https://map.naver.com/v5/" target="_blank">🟢 開啟 Naver Map</a>
+    <a class="map-link kakao-link" href="https://map.kakao.com/" target="_blank">🟡 開啟 KakaoMap</a>
+  </div>
+
+  <div class="section-title" style="margin-top:16px">📍 快捷導航連結</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/인천국제공항" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🛬 仁川機場</a>
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/동대문역" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🚇 東大門站</a>
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/동대문디자인플라자" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🌉 DDP</a>
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/경복궁" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🏯 景福宮</a>
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/명동" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🛍 明洞</a>
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/홍대입구역" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🎨 弘大入口</a>
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/수원화성" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🏰 水原華城</a>
+    <a class="map-link naver-link" href="https://map.naver.com/v5/search/롯데월드타워" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🌃 Seoul Sky</a>
+    <a class="map-link kakao-link" href="https://place.map.kakao.com/search/경동시장" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🏪 京東市場</a>
+    <a class="map-link kakao-link" href="https://place.map.kakao.com/search/북촌한옥마을" target="_blank" style="border-radius:10px;padding:10px;font-size:0.72rem">🏘 北村韓屋</a>
+  </div>
+</div>
+
+
+<!-- ══ FOOD TAB ══ -->
+<div class="panel" id="panel-food">
+  <div class="section-title">🍽 Jung & Chi 首爾美食清單</div>
+  <p style="font-size:0.75rem;color:var(--gray);margin-bottom:12px">依您的行程地點整理，結合部落客推薦 ⭐ 代表必吃</p>
+
+  <!-- 搜尋配對小提示 -->
+  <div style="background:linear-gradient(135deg,#eff6ff,#fce7f3);border-radius:12px;padding:12px;margin-bottom:14px;border:1px solid #bfdbfe;font-size:0.78rem;color:#1e3a8a">
+    💡 <strong>換算參考：</strong>₩10,000 ≈ NT$230（依即時匯率）<br>
+    ₩15,000以下為平價、₩15,000–30,000為中價、₩30,000+為高價
+  </div>
+
+  <!-- DAY1 東大門 -->
+  <div class="food-group">
+    <div class="food-group-title">📍 Day1 東大門周邊（住宿附近）</div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 老張河南豬肉家 하남돼지집</span><span class="food-tag tag-orange">韓式烤肉</span></div>
+      <div class="food-desc">行程安排店家 · 厚切五花肉 + 豬頸肉 · 深夜也開 · 價格親切</div>
+      <div class="food-price">約₩15,000–20,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/하남돼지집+동대문점" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 陳玉華一隻雞 진옥화할머니원조닭한마리</span><span class="food-tag tag-blue">雞肉鍋</span></div>
+      <div class="food-desc">東大門名店 · 35天以內幼雞 · 與薯仔蒜頭燉煮 · 雞肉脫骨嫩滑 · 可加年糕/白飯</div>
+      <div class="food-price">約₩18,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/진옥화할머니원조닭한마리" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">廣藏市場 광장시장</span><span class="food-tag tag-green">傳統市場</span></div>
+      <div class="food-desc">首爾最大傳統市場 · 必吃：涼拌生章魚、生拌牛肉、紫菜包飯、綠豆煎餅 · 份量小可多嚐</div>
+      <div class="food-price">₩3,000–8,000/攤</div>
+      <a class="map-link kakao-link" href="https://place.map.kakao.com/search/광장시장" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟡 Kakao</a>
+    </div>
+  </div>
+
+  <!-- DAY2 明洞/清潭洞 -->
+  <div class="food-group">
+    <div class="food-group-title">📍 Day2 明洞 · 清潭洞周邊</div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 百濟蔘雞湯 백제삼계탕</span><span class="food-tag tag-orange">蔘雞湯</span></div>
+      <div class="food-desc">明洞老字號 · 1965年開業 · 使用烏骨雞 · 人參山參濃郁清香 · 營養暖胃 · 交通方便</div>
+      <div class="food-price">約₩18,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/백제삼계탕+명동" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ BHC炸雞 비에이치씨</span><span class="food-tag tag-pink">炸雞</span></div>
+      <div class="food-desc">行程安排 · 醬油蜂蜜辣味炸雞／芝士炸雞 · 甜鹹蒜片芝麻 · 口味層次豐富 · 微辣不嗆</div>
+      <div class="food-price">約₩18,000–22,000/份</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/bhc치킨+동대문" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">明洞小吃街</span><span class="food-tag tag-green">街頭小吃</span></div>
+      <div class="food-desc">換匯後順道吃 · 糖餅(호떡)、魚板串、炒年糕、雞蛋麵包 · 邊走邊吃超熱鬧</div>
+      <div class="food-price">₩1,000–3,000/串</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/명동거리" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+  </div>
+
+  <!-- DAY3 水原 -->
+  <div class="food-group">
+    <div class="food-group-title">📍 Day3 水原周邊</div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 倫敦貝果博物館 London Bagel Museum</span><span class="food-tag tag-blue">早午餐/貝果</span></div>
+      <div class="food-desc">行程安排 · Starfield 2樓 · 超人氣打卡店 · 先登記候位再去拍圖書館 · 多種口味貝果</div>
+      <div class="food-price">約₩8,000–12,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/런던베이글뮤지엄+수원스타필드" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">水原蔘雞湯/水原排骨</span><span class="food-tag tag-orange">韓式料理</span></div>
+      <div class="food-desc">水原當地特色料理 · 水原華城附近有多間老字號 · 可在華城散步後享用</div>
+      <div class="food-price">約₩15,000–25,000/人</div>
+    </div>
+  </div>
+
+  <!-- DAY4 弘大/南大門 -->
+  <div class="food-group">
+    <div class="food-group-title">📍 Day4 弘大 · 延南洞 · 南大門</div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 豚壽百豬肉湯飯 돈수백</span><span class="food-tag tag-orange">豬肉湯飯</span></div>
+      <div class="food-desc">行程安排 · 弘大直營店 · 道地豬骨湯飯 · 濃郁白湯底 · 分量足 · 在地人愛去</div>
+      <div class="food-price">約₩10,000–13,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/돈수백+홍대" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ Egg Drop 에그드랍</span><span class="food-tag tag-blue">早餐/厚吐司</span></div>
+      <div class="food-desc">弘大必吃早餐 · 厚吐司煎至焦黃 · Mr.Egg招牌款 · 火腿芝士/牛油果款也超推 · 有自助點餐機</div>
+      <div class="food-price">約₩7,000–10,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/에그드랍+홍대" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">小豬存錢桶石頭烤肉 돼지저금통</span><span class="food-tag tag-orange">烤肉</span></div>
+      <div class="food-desc">弘大40年老店 · 用天然石頭烤架 · 肉質更嫩滑汁多 · 五花肉/豬頸肉/牛排必點</div>
+      <div class="food-price">約₩15,000–20,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/돼지저금통+홍대" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ FUHAHA 폭신폭신빵</span><span class="food-tag tag-pink">麵包/咖啡</span></div>
+      <div class="food-desc">延南洞網紅爆漿麵包 · 鹽味奶油麵包最推 · 不用大排長龍 · 可當早餐或下午茶</div>
+      <div class="food-price">約₩3,500–5,000/個</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/FUHAHA+연남동" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">韓順子奶奶手工刀削麵</span><span class="food-tag tag-green">刀削麵</span></div>
+      <div class="food-desc">南大門市場內 · 點一碗送兩碗超佛心 · 湯頭樸實耐喝 · 麵條厚Q不糊 · 超高評價</div>
+      <div class="food-price">約₩8,000/碗</div>
+      <a class="map-link kakao-link" href="https://place.map.kakao.com/search/한순자손칼국수+남대문시장" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟡 Kakao</a>
+    </div>
+  </div>
+
+  <!-- DAY5 漢江/蠶室 -->
+  <div class="food-group">
+    <div class="food-group-title">📍 Day5 漢江 · 蠶室周邊</div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 漢江公園泡麵體驗</span><span class="food-tag tag-blue">外帶小吃</span></div>
+      <div class="food-desc">汝矣島漢江公園便利商店 · 買CU/GS25泡麵 · 現場加熱享用 · 吹江風 · 韓式體驗感滿分！</div>
+      <div class="food-price">泡麵約₩2,000 + 其他小吃</div>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 孔陵一隻雞 공릉닭한마리</span><span class="food-tag tag-orange">雞肉鍋</span></div>
+      <div class="food-desc">部落客激推 · 最強湯頭+秘製沾醬 · 海苔雞蛋粥必吃 · 沾醬酸嗆超下飯 · 蠶室附近可找到</div>
+      <div class="food-price">約₩18,000–22,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/공릉닭한마리" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">雪冰 설빙</span><span class="food-tag tag-pink">甜點/刨冰</span></div>
+      <div class="food-desc">韓國超夯刨冰連鎖 · 黃豆粉麻糬雪冰最推 · 細緻如雪口感 · 蠶室/首爾各處均有分店</div>
+      <div class="food-price">約₩9,000–13,000/份</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/설빙+잠실" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+  </div>
+
+  <!-- DAY6 景福宮/三清洞/北村 -->
+  <div class="food-group">
+    <div class="food-group-title">📍 Day6 景福宮 · 三清洞 · 北村</div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 土俗村蔘雞湯 토속촌삼계탕</span><span class="food-tag tag-orange">蔘雞湯</span></div>
+      <div class="food-desc">行程安排 · 景福宮必吃 · 傳統韓屋環境 · 人參雞湯濃郁 · 常有排隊建議早去 · 景福宮站步行可達</div>
+      <div class="food-price">約₩18,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/토속촌삼계탕" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 三清洞摩西年糕鍋 모시</span><span class="food-tag tag-pink">年糕鍋</span></div>
+      <div class="food-desc">景福宮附近超多人推薦 · 傳統年糕鍋招牌 · 可加奶酪/烤肉/方便麵 · 外表紅通通不太辣 · 最後炒飯必點</div>
+      <div class="food-price">約₩13,000–18,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/삼청동+모시떡볶이" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">通仁市場銅板便當 통인시장</span><span class="food-tag tag-blue">傳統市場</span></div>
+      <div class="food-desc">景福宮站步行8分 · 入口換銅板 · 挑選各攤小菜裝餐盒 · 每份1–2銅板 · 獨特韓式體驗</div>
+      <div class="food-price">約₩5,000–8,000</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/통인시장" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 1960京東星巴克（Day2順道）</span><span class="food-tag tag-blue">咖啡/拍照</span></div>
+      <div class="food-desc">스타벅스경동1960점 · 復古戲院建築改建 · 拍照打卡聖地 · 飲品正常星巴克價格 · 感受人文氣息</div>
+      <div class="food-price">約₩6,000–8,000/杯</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/스타벅스경동1960점" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+  </div>
+
+  <!-- 特別推薦 -->
+  <div class="food-group">
+    <div class="food-group-title">🌟 部落客特別推薦（可安插任一天）</div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 馬鈴薯排骨湯 감자탕</span><span class="food-tag tag-orange">湯鍋</span></div>
+      <div class="food-desc">行程提到必吃 · 豬脊骨+馬鈴薯熬成濃湯 · 骨邊肉鮮嫩 · 東大門附近多家可選 · 宵夜最佳</div>
+      <div class="food-price">約₩13,000–18,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/감자탕+동대문" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">⭐ 申美京辣炒雞排 신미경닭갈비</span><span class="food-tag tag-pink">辣炒雞排</span></div>
+      <div class="food-desc">弘大熱門 · 嫩雞腿肉+特製香辣醬+半融起司 · 可選辣度 · 可加麵條/馬鈴薯/炒飯 · 超邪惡</div>
+      <div class="food-price">約₩13,000–16,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/신미경닭갈비+홍대" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">明洞亭韓式定食</span><span class="food-tag tag-green">宮廷料理</span></div>
+      <div class="food-desc">10+道宮廷料理套餐 · 生章魚/生拌牛肉/醬油蟹/烤肉/煎餅 · 韓劇場景環境 · 可免費穿韓服拍照</div>
+      <div class="food-price">約₩35,000–50,000/人（較貴）</div>
+      <a class="map-link kakao-link" href="https://place.map.kakao.com/search/명동정+명동" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟡 Kakao</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">真中牛肉麵館 진중우육면관</span><span class="food-tag tag-blue">牛肉麵 🌟米其林</span></div>
+      <div class="food-desc">2021–2025連續5次米其林必比登推薦 · 山東式清燉牛肉麵 · 湯頭清淡層次豐富 · 手工麵條彈牙</div>
+      <div class="food-price">約₩12,000–15,000/人</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/진중우육면관" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+    <div class="food-card">
+      <div class="food-top"><span class="food-name">滿足五香豬腳 족발 🌟米其林</span><span class="food-tag tag-orange">豬腳</span></div>
+      <div class="food-desc">米其林必比登推薦 · 東大門店/市廳店皆有 · 五香豬腳皮Q肉嫩 · 配上包肉生菜和蒜頭絕配</div>
+      <div class="food-price">約₩25,000–35,000/份</div>
+      <a class="map-link naver-link" href="https://map.naver.com/v5/search/만족오향족발" target="_blank" style="font-size:0.7rem;padding:5px 10px;border-radius:8px;margin-top:6px;display:inline-block">🟢 Naver地圖</a>
+    </div>
+  </div>
+
+  <!-- 注意事項 -->
+  <div class="tip-card" style="margin-top:8px">
+    <h4>📱 訂位神器建議</h4>
+    <p>下載 <strong>Catch Table App</strong>（國際版）：不需韓國電話也可訂位排隊，熱門餐廳強烈建議提前預約！</p>
+  </div>
+  <div class="tip-card">
+    <h4>💡 點餐小技巧</h4>
+    <p>• 同一餐廳不同分店價格可能差₩500–2,000，多比較<br>
+    • 傳統餐廳吃完拿帳單到門口結帳<br>
+    • 韓國沒有小費文化，不用額外給小費<br>
+    • 部分店家有「1人1點」規定</p>
+  </div>
+</div>
+
+
+<!-- ══ IMMIGRATION TAB ══ -->
+<div class="panel" id="panel-immigration">
+  <div class="section-title">🛂 韓國通關完全指南</div>
+  <p style="font-size:0.75rem;color:var(--gray);margin-bottom:14px">2026年最新規定 · 台灣人免簽 · 免K-ETA（延至2026/12/31）· 免Q-Code</p>
+
+  <!-- 快速總覽 -->
+  <div style="background:linear-gradient(135deg,#1e3a8a,#2563eb);border-radius:16px;padding:16px;margin-bottom:16px;color:white">
+    <div style="font-weight:900;font-size:0.88rem;margin-bottom:10px">⚡ 通關三步驟速覽</div>
+    <div class="imm-flow">
+      <div class="flow-box">📋 填電子入境卡</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box highlight-box">🛬 入境 SeS</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-box">🛫 出境 Smart Pass</div>
+    </div>
+    <div style="font-size:0.7rem;color:#bfdbfe;margin-top:8px">台灣人免簽 ✅ 免K-ETA ✅ 免Q-Code ✅（無特殊症狀／未到疫區）</div>
+  </div>
+
+  <!-- ════ 一、電子入境卡 ════ -->
+  <div class="imm-section">
+    <span class="imm-badge badge-entry">✈️ 入境前必做 — 電子入境卡 e-Arrival Card</span>
+
+    <div class="imm-note">
+      ⏰ <strong>入境前3天內</strong>才能填寫，太早填無效<br>
+      📋 準備好：護照、航班資訊(OZ714)、韓國住宿地址/電話
+    </div>
+
+    <a class="imm-link-btn btn-green" href="https://www.e-arrivalcard.go.kr/portal/main/index.do?locale=CH" target="_blank">
+      🌐 點此填寫電子入境卡（官網）
+    </a>
+
+    <ol class="step-list">
+      <li>
+        <div>
+          <strong>掃描／拍照護照</strong><br>
+          拍照時文字要清晰，確保系統能自動辨識護照資訊頁
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>進入官網 → 選「電子入境申報」→「個人申報」</strong><br>
+          完整填寫所有內容欄位
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>確認上傳護照照片後，核對以下資訊：</strong>
+          <ol class="step-list sub-list">
+            <li>系統自動抓取的欄位若有誤，可手動修改。<br><span style="color:#dc2626;font-weight:700">名字 &amp; 護照號碼一定要再三核對！</span></li>
+            <li>填寫航班入境日期 <strong>4/17</strong>、出境日期 <strong>4/23</strong>、<br>入境航班 <strong>OZ714</strong>、出境航班 <strong>OZ713</strong></li>
+            <li>簽證欄位：<strong>不用填</strong>（台灣免簽）</li>
+            <li>住宿地址填<strong>第一天入住的民宿地址與電話</strong></li>
+            <li>
+              <strong>同行的人（Jung & Chi 兩人都要申請！）</strong><br>
+              回到表單最上頁 → 點「添加申報人」→ 重複護照上傳步驟 → 「詳細訊息與代表申請人相同」可直接勾選
+            </li>
+            <li>兩人都完成後 → 按<strong>「提交」</strong>（最多可9人同申請）</li>
+          </ol>
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>選取申報人 → 存成 PDF → 存入手機</strong><br>
+          到達仁川機場時出示此 PDF（截圖備份更保險）
+        </div>
+      </li>
+    </ol>
+
+    <div class="imm-note">
+      ✏️ <strong>需要修改？</strong><br>
+      收電子入境確認信件 → 點選「Edit Information」→ 填寫相關資料 → 點右下角「Edit」→ 送出 → 重新下載 PDF
+    </div>
+  </div>
+
+  <!-- ════ 二、SeS 自動通關 ════ -->
+  <div class="imm-section">
+    <span class="imm-badge badge-ses">🔵 入境加速 — SeS 自動通關（強烈推薦！）</span>
+
+    <div class="tip-card" style="margin-bottom:10px">
+      <h4>SeS 是什麼？</h4>
+      <p>Smart Entry Service，台韓互惠自動通關服務（2018年啟用）。<br>
+      用護照、指紋、臉部辨識 <strong>10–15秒快速入境</strong>，免人工審查。<br>
+      ✅ 免費申辦 ✅ 效期5年 ✅ 入境出境皆可用</p>
+    </div>
+
+    <div class="imm-note">⚠️ <strong>第一次入境韓國必須走人工通道</strong>，在機場現場辦理後，<strong>下次入境</strong>才能使用SeS自動閘門</div>
+
+    <ol class="step-list">
+      <li>
+        <div>
+          <strong>抵達仁川機場 → 前往 SeS 登記中心</strong><br>
+          T2：入境大廳 F 區附近的自動通關申請台<br>
+          T1：F 區設有登記中心，或首爾站/出入境事務所也可辦
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>提供護照給工作人員</strong><br>
+          本人親自申請，填寫基本資料（電話可填台灣手機）
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>完成生物辨識登記</strong><br>
+          掃描指紋（兩手食指） + 人臉拍照，約5分鐘完成
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>工作人員在護照背頁貼上 SeS 貼紙</strong><br>
+          下次入境即可走「자동출입국심사」自動通關閘門！
+        </div>
+      </li>
+    </ol>
+
+    <div style="background:#f0fdf4;border-radius:12px;padding:12px;margin-top:6px;font-size:0.78rem;color:#166534;border:1px solid #86efac">
+      🚶 <strong>使用SeS自動通關閘門流程：</strong><br>
+      ① 掃描護照個人資訊頁 → ② 進入閘門 → ③ 指紋識別 → ④ 臉部辨識 → ⑤ 閘門開啟通過
+    </div>
+  </div>
+
+  <!-- ════ 三、Smart Pass 出境 ════ -->
+  <div class="imm-section">
+    <span class="imm-badge badge-exit">🟡 出境加速 — Smart Pass 人臉辨識（4/23 回程用）</span>
+
+    <div class="tip-card" style="margin-bottom:10px">
+      <h4>Smart Pass 是什麼？</h4>
+      <p>仁川機場專用臉部辨識出境服務，<strong>僅限仁川機場出境使用</strong>。<br>
+      出境時免排隊出示護照，直接刷臉通過管制區閘門。<br>
+      ✅ 免費 ✅ App 預先登錄 ✅ 效期5年</p>
+    </div>
+
+    <div class="imm-note">
+      📍 <strong>T2可用閘門：</strong>3樓 1、2號出境閘門（橘色標記地板）<br>
+      ⚠️ Smart Pass <strong>不能取代登機證</strong>，護照+登機證仍需隨身攜帶！<br>
+      ⚠️ 7歲以下無法使用；未滿14歲需監護人同意
+    </div>
+
+    <ol class="step-list">
+      <li>
+        <div>
+          <strong>下載「ICN Smart Pass」App</strong><br>
+          <a href="https://apps.apple.com/app/icn-smartpass/id1435578018" target="_blank" style="color:#2563eb;font-weight:700">iOS App Store</a> ／
+          <a href="https://play.google.com/store/apps/details?id=kr.co.inn.smartpass" target="_blank" style="color:#2563eb;font-weight:700">Android Google Play</a><br>
+          搜尋「ICN Smart Pass」或「인천공항 스마트패스」
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>首次設定（只需做一次，效期5年）：</strong><br>
+          ① 以 Email 註冊帳號 → ② App 內掃描護照 NFC 晶片（或手動輸入）→ ③ 拍攝臉部照片 → ④ 完成護照與臉部登錄
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>每次出境前（4/23 早上完成）：</strong><br>
+          在出境閘門通過前 <strong>30分鐘內</strong>，於 App 上傳當次登機證（掃描QR Code或手動輸入），完成後即可使用
+        </div>
+      </li>
+      <li>
+        <div>
+          <strong>至仁川T2 3樓出境閘門，找橘色標記通道</strong><br>
+          直接刷臉感應 → 閘門開啟 → 進入管制區 → 隨身行李安檢 → SeS 自動通關 → 免稅店 → 登機口
+        </div>
+      </li>
+    </ol>
+
+    <div class="imm-note">
+      ♻️ <strong>完整出境流程（4/23 OZ713 14:05）：</strong><br>
+      退稅辦理 → 韓亞航空櫃檯 Check-in / 托運行李 →
+      <strong>Smart Pass 上傳登機證</strong> →
+      走 Smart Pass 橘色閘門進管制區 →
+      隨身行李安檢 →
+      <strong>SeS 自動通關</strong>（指紋+臉部）→
+      免稅店逛逛 → 登機口 ✈
+    </div>
+
+    <a class="imm-link-btn btn-orange" href="https://www.airport.kr/ap/zh/svc/smartPassInfo.do" target="_blank">
+      🌐 仁川機場 Smart Pass 官方說明
+    </a>
+    <a class="imm-link-btn btn-blue" href="https://waysim.net/blogs/news/korea-travel-ses-comstoms-entry" target="_blank">
+      📖 SeS + Smart Pass 申請教學（威訊）
+    </a>
+  </div>
+
+  <!-- ════ 四、常見QA ════ -->
+  <div class="section-title" style="margin-top:4px">❓ 常見問題</div>
+  <div class="accordion-item">
+    <div class="accordion-head" onclick="toggleAcc(this)">Q：SeS 和 Smart Pass 有什麼不同？ <span class="acc-chevron">▼</span></div>
+    <div class="accordion-body">
+      <strong>SeS（Smart Entry Service）</strong>：入境 + 出境都可用，在機場現場申辦，護照背面貼貼紙。適用多個機場（仁川/金浦/金海等）。<br><br>
+      <strong>Smart Pass</strong>：<strong>僅限仁川機場出境</strong>用，下載 App 預先登錄護照+臉部，每次出境前30分鐘再上傳登機證。<br><br>
+      💡 建議兩個都辦！入境靠 SeS，出境先 Smart Pass 過閘門，再靠 SeS 過護照查驗。
+    </div>
+  </div>
+  <div class="accordion-item">
+    <div class="accordion-head" onclick="toggleAcc(this)">Q：第一次去韓國還沒辦SeS，怎麼入境？ <span class="acc-chevron">▼</span></div>
+    <div class="accordion-body">
+      第一次入境必須走<strong>人工通道</strong>，但填好電子入境卡就能正常入境。<br>
+      抵達後在機場辦理 SeS 登記（T2 F 區），護照貼上貼紙後，<strong>回程出境就可以用 SeS 自動通關</strong>，不用排人工隊！
+    </div>
+  </div>
+  <div class="accordion-item">
+    <div class="accordion-head" onclick="toggleAcc(this)">Q：台灣人需要申請 K-ETA 嗎？ <span class="acc-chevron">▼</span></div>
+    <div class="accordion-body">
+      <strong>不需要！</strong>韓國已將台灣免申請 K-ETA 延長至 <strong>2026 年 12 月 31 日</strong>。<br>
+      只需填寫電子入境卡即可入境。
+    </div>
+  </div>
+  <div class="accordion-item">
+    <div class="accordion-head" onclick="toggleAcc(this)">Q：需要填Q-Code健康申報嗎？ <span class="acc-chevron">▼</span></div>
+    <div class="accordion-body">
+      <strong>一般情況不需要！</strong>自 2024年9月1日起台灣旅客免填 Q-Code。<br>
+      例外：若入境前21天曾到過韓國指定的21個重點檢疫地區，或有感冒症狀，建議填寫。
+    </div>
+  </div>
+  <div class="accordion-item">
+    <div class="accordion-head" onclick="toggleAcc(this)">Q：Smart Pass掃臉失敗怎麼辦？ <span class="acc-chevron">▼</span></div>
+    <div class="accordion-body">
+      上下滑動護照時不要太快，讓 NFC 感應穩定讀取。<br>
+      若 App 登錄護照晶片時卡關，可多試幾次，或改用機場現場的 Self Check-In 機台登錄。<br>
+      Smart Pass 失敗還是可以走人工通道出境，不影響班機。
+    </div>
+  </div>
+
+</div>
+
+</div><!-- end main-content -->
+
+<!-- BOTTOM FOOTER -->
+<div id="bottom-footer">
+  <div class="footer-inner">
+    <div class="footer-maker">
+      製作人：<strong>Chiu jung Huang</strong><br>
+      嘉義台灣 · <span id="cst-time">CST --:--</span>
+    </div>
+    <div class="footer-btns">
+      <button class="footer-btn share-btn" onclick="shareTrip()">📤 分享行程</button>
+      <button class="footer-btn pdf-btn" onclick="printPDF()">📄 PDF</button>
+    </div>
+  </div>
+</div>
+
+<button class="scroll-top" id="scroll-top-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+<div class="toast" id="toast"></div>
+
+<script>
+// ══ MAP INIT ══
+let mapInited = false;
+function initMap() {
+  if (mapInited) return;
+  mapInited = true;
+  const map = L.map('leaflet-map').setView([37.5665, 126.9780], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  const spots = [
+    { name: '✈ 仁川國際機場T2', lat: 37.4691, lng: 126.4505, color: '#dc2626' },
+    { name: '🚇 首爾站 (서울역)', lat: 37.5549, lng: 126.9706, color: '#2563eb' },
+    { name: '🏨 東大門 民宿區', lat: 37.5718, lng: 127.0076, color: '#7c3aed' },
+    { name: '🌉 DDP 東大門設計廣場', lat: 37.5669, lng: 127.0095, color: '#1d4ed8' },
+    { name: '💱 明洞 (명동)', lat: 37.5636, lng: 126.9869, color: '#059669' },
+    { name: '🎨 弘大입구', lat: 37.5573, lng: 126.9234, color: '#db2777' },
+    { name: '🏯 景福宮', lat: 37.5796, lng: 126.9770, color: '#d97706' },
+    { name: '🏘 北村韓屋村', lat: 37.5826, lng: 126.9831, color: '#9f1239' },
+    { name: '🍜 漢江公園 汝矣島', lat: 37.5260, lng: 126.9320, color: '#0e7490' },
+    { name: '🌃 蠶室 Seoul Sky', lat: 37.5126, lng: 127.1025, color: '#7c3aed' },
+    { name: '🏰 水原華城', lat: 37.2856, lng: 127.0139, color: '#b45309' },
+    { name: '📚 水原 Starfield', lat: 37.2643, lng: 127.0287, color: '#047857' },
+    { name: '🏪 京東市場', lat: 37.5799, lng: 127.0415, color: '#b45309' },
+    { name: '💇 狎鷗亭 (HOSU DOSAN方向)', lat: 37.5270, lng: 127.0423, color: '#ec4899' },
+  ];
+
+  spots.forEach(s => {
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="background:${s.color};color:white;padding:4px 7px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.3)">${s.name}</div>`,
+      iconAnchor: [0, 20]
+    });
+    L.marker([s.lat, s.lng], { icon })
+      .addTo(map)
+      .bindPopup(`<b>${s.name}</b><br><a href="https://map.naver.com/v5/search/${encodeURIComponent(s.name.replace(/[^\u4e00-\u9fff\uac00-\ud7af]/g,''))}" target="_blank" style="color:#03c75a;font-weight:700">🟢 Naver Map</a> &nbsp; <a href="https://map.kakao.com" target="_blank" style="color:#b45309;font-weight:700">🟡 Kakao</a>`);
+  });
+}
+
+
+// ══ ITINERARY DAY CHIPS ══
+function showDayPanel(n, btn) {
+  document.querySelectorAll('.itin-day').forEach(d => d.classList.remove('active-itin'));
+  document.querySelectorAll('.day-chip').forEach(b => b.classList.remove('active-chip'));
+  const target = document.getElementById('itin-day' + n);
+  if (target) target.classList.add('active-itin');
+  if (btn) btn.classList.add('active-chip');
+}
+
+// ══ TABS ══
+function switchTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  clearSearch();
+  if (id === 'map') setTimeout(initMap, 100);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+function switchTabHome(dayId) {
+  switchTab('home', document.querySelector('.tab-btn'));
+  setTimeout(() => { openDay(dayId); }, 200);
+}
+function openDay(id) {
+  const card = document.getElementById(id);
+  if (card && !card.classList.contains('open')) {
+    card.classList.add('open');
+    card.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+}
+
+// ══ DAY CARDS ══
+function toggleDay(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
+// ══ ACCORDION ══
+function toggleAcc(head) {
+  head.parentElement.classList.toggle('open');
+}
+
+// ══ DARK MODE ══
+function toggleDark() {
+  const isDark = document.documentElement.getAttribute('data-dark') === 'true';
+  document.documentElement.setAttribute('data-dark', !isDark);
+  document.body.style.background = !isDark ? '#0a0f1e' : '';
+  localStorage.setItem('darkMode', !isDark);
+}
+if (localStorage.getItem('darkMode') === 'true') {
+  document.documentElement.setAttribute('data-dark', 'true');
+  document.body.style.background = '#0a0f1e';
+}
+
+// ══ CLOCK ══
+function updateClock() {
+  const now = new Date();
+  // 正確計算：先取UTC毫秒，再加時區偏移
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+  const kst = new Date(utcMs + 9 * 3600000); // KST = UTC+9
+  const cst = new Date(utcMs + 8 * 3600000); // CST = UTC+8 (台灣)
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('clock').textContent =
+    `🇰🇷 ${pad(kst.getHours())}:${pad(kst.getMinutes())}:${pad(kst.getSeconds())}`;
+  document.getElementById('cst-time').textContent =
+    `🇹🇼 ${pad(cst.getHours())}:${pad(cst.getMinutes())}:${pad(cst.getSeconds())}`;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ══ SEARCH ══
+function doSearch(q) {
+  const area = document.getElementById('search-results-area');
+  const results = document.getElementById('search-results');
+  if (!q || q.length < 1) { area.style.display = 'none'; document.getElementById('main-content').style.display = 'block'; return; }
+  area.style.display = 'block';
+  document.getElementById('main-content').style.display = 'none';
+  const terms = q.toLowerCase();
+  const allText = document.getElementById('main-content').innerHTML;
+  // Simple highlight search
+  const found = [];
+  const cards = document.querySelectorAll('.day-card, .tip-card, .accordion-body');
+  cards.forEach(c => {
+    if (c.textContent.toLowerCase().includes(terms)) {
+      const snippet = c.textContent.replace(/\s+/g,' ').substring(0, 200);
+      const hi = snippet.replace(new RegExp(q,'gi'), m => `<mark class="highlight">${m}</mark>`);
+      found.push(`<div class="tip-card"><p style="font-size:0.8rem">${hi}...</p></div>`);
+    }
+  });
+  results.innerHTML = found.length ? found.join('') : `<div class="tip-card"><p>找不到「${q}」相關結果</p></div>`;
+}
+function clearSearch() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-results-area').style.display = 'none';
+  document.getElementById('main-content').style.display = 'block';
+}
+
+// ══ NOTES ══
+function saveNotes() {
+  localStorage.setItem('jung_notes', document.getElementById('my-notes').value);
+  const msg = document.getElementById('notes-saved-msg');
+  msg.style.display = 'block';
+  setTimeout(() => msg.style.display = 'none', 2000);
+}
+function loadNotes() {
+  const n = localStorage.getItem('jung_notes');
+  if (n) document.getElementById('my-notes').value = n;
+}
+function clearNotes() {
+  if (confirm('確定清除所有筆記？')) { localStorage.removeItem('jung_notes'); document.getElementById('my-notes').value = ''; }
+}
+loadNotes();
+
+// ══ CHECKLIST ══
+function toggleCheck(el) {
+  el.classList.toggle('checked');
+  const cb = el.querySelector('.cl-checkbox');
+  cb.textContent = el.classList.contains('checked') ? '✓' : '';
+  saveChecklist();
+}
+function saveChecklist() {
+  const items = document.querySelectorAll('.cl-item');
+  const state = Array.from(items).map(i => i.classList.contains('checked'));
+  localStorage.setItem('jung_checklist', JSON.stringify(state));
+}
+function resetChecklist() {
+  document.querySelectorAll('.cl-item').forEach(i => {
+    i.classList.remove('checked');
+    i.querySelector('.cl-checkbox').textContent = '';
+  });
+  localStorage.removeItem('jung_checklist');
+}
+// Load checklist
+const savedCL = JSON.parse(localStorage.getItem('jung_checklist') || '[]');
+document.querySelectorAll('.cl-item').forEach((item, i) => {
+  if (savedCL[i]) {
+    item.classList.add('checked');
+    item.querySelector('.cl-checkbox').textContent = '✓';
+  }
+});
+
+// ══ SHARE ══
+function shareTrip() {
+  const text = 'Jung & Chi 首爾自由行 🇰🇷 2026/4/17-23 嘉義→首爾！7天6夜完整行程';
+  if (navigator.share) {
+    navigator.share({ title: 'Jung & Chi 首爾自由行', text, url: window.location.href });
+  } else {
+    navigator.clipboard.writeText(text + ' ' + window.location.href).then(() => showToast('📋 已複製分享連結！'));
+  }
+}
+
+// ══ PDF ══
+function printPDF() {
+  showToast('📄 正在準備列印...');
+  setTimeout(() => window.print(), 500);
+}
+
+// ══ TOAST ══
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ══ SCROLL TOP ══
+window.addEventListener('scroll', () => {
+  const btn = document.getElementById('scroll-top-btn');
+  btn.classList.toggle('visible', window.scrollY > 300);
+});
+
+// ══ SWIPE (基本版) ══
+let touchStartX = 0;
+document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
+document.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) < 50) return;
+  const tabs = ['home','itinerary','transport','tips','notes','checklist','immigration','food','map','cost'];
+  const active = document.querySelector('.panel.active');
+  if (!active) return;
+  const curId = active.id.replace('panel-','');
+  const idx = tabs.indexOf(curId);
+  if (dx < -50 && idx < tabs.length - 1) {
+    const nextBtn = document.querySelectorAll('.tab-btn')[idx + 1];
+    switchTab(tabs[idx + 1], nextBtn);
+  } else if (dx > 50 && idx > 0) {
+    const prevBtn = document.querySelectorAll('.tab-btn')[idx - 1];
+    switchTab(tabs[idx - 1], prevBtn);
+  }
+}, { passive: true });
+
+// ══ PRINT STYLES ══
+const printStyle = document.createElement('style');
+printStyle.textContent = `
+  @media print {
+    #top-header, .tabs-wrap, .search-wrap, #bottom-footer, .scroll-top, .toast { display: none !important; }
+    .panel { display: block !important; }
+    .day-body { display: block !important; }
+    body { padding-bottom: 0; }
+    .day-card { break-inside: avoid; }
+  }
+`;
+document.head.appendChild(printStyle);
+
+
+// ══ EXCHANGE RATE ══
+async function fetchRate() {
+  const el = document.getElementById('rate-display');
+  const tel = document.getElementById('rate-time');
+  el.textContent = '更新中...';
+  try {
+    // Use exchangerate-api (free, no key needed for basic)
+    const r = await fetch('https://open.er-api.com/v6/latest/TWD');
+    if (!r.ok) throw new Error('fetch fail');
+    const d = await r.json();
+    const rate = d.rates && d.rates.KRW;
+    if (rate) {
+      el.textContent = `TWD 1 = KRW ${rate.toFixed(1)} ｜ NT$100 ≈ ₩${(rate*100).toFixed(0)}`;
+      const now = new Date();
+      tel.textContent = `(${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')} 更新)`;
+    } else {
+      throw new Error('no KRW');
+    }
+  } catch(e) {
+    // fallback: Taiwan bank approximate rate
+    el.textContent = 'TWD 1 ≈ KRW 42.5（參考值）｜NT$100 ≈ ₩4,250';
+    tel.textContent = '(請連網更新)';
+  }
+}
+fetchRate();
+setInterval(fetchRate, 300000); // refresh every 5 min
+
+// Show welcome toast
+setTimeout(() => showToast('👋 歡迎 Jung & Chi 首爾自由行 2026! 🇰🇷'), 500);
+</script>
+</body>
+</html>
